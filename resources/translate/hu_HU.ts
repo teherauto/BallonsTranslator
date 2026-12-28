@@ -322,6 +322,10 @@
 <context>
     <name>Canvas</name>
     <message>
+        <source>Duplicate</source>
+        <translation>Duplikálás</translation>
+    </message>
+    <message>
         <location filename="../../ballontranslator/ui/canvas.py" line="761"/>
         <source>Copy</source>
         <translation>Másolás</translation>
@@ -2504,6 +2508,10 @@
 <context>
     <name>LeftBar</name>
     <message>
+        <source>Close Project</source>
+        <translation>Projekt bezárása</translation>
+    </message>
+    <message>
         <location filename="../../ballontranslator/ui/mainwindowbars.py" line="107"/>
         <source>Page List and Context</source>
         <translation>Oldal lista és tartalom</translation>
@@ -2594,6 +2602,18 @@
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>Close Project</source>
+        <translation>Projekt bezárása</translation>
+    </message>
+    <message>
+        <source>Save the changes to this page before closing the project?</source>
+        <translation>Menti az oldal módosításait a projekt bezárása előtt?</translation>
+    </message>
+    <message>
+        <source>Wait for the current run to finish, or stop it, before closing the project.</source>
+        <translation>A projekt bezárása előtt várja meg a folyamat végét, vagy állítsa le a folyamatot.</translation>
+    </message>
     <message>
         <location filename="../../ballontranslator/ui/mainwindow.py" line="517"/>
         <source>Updating: </source>
@@ -6302,6 +6322,22 @@ Ezután indítsa újra a Photoshopot. A Fájlkezelő ezután megnyitja a forrás
 <context>
     <name>TitleBar</name>
     <message>
+        <source>Original Side by Side</source>
+        <translation>Eredeti oldal megjelenítése a szerkesztett mellett</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Kikapcsolva</translation>
+    </message>
+    <message>
+        <source>On the Left</source>
+        <translation>Bal oldalon</translation>
+    </message>
+    <message>
+        <source>On the Right</source>
+        <translation>Jobb oldalon</translation>
+    </message>
+    <message>
         <location filename="../../ballontranslator/ui/mainwindowbars.py" line="287"/>
         <source>Edit</source>
         <translation>Szerkesztés</translation>
@@ -7152,6 +7188,13 @@ Ezután indítsa újra a Photoshopot. A Fájlkezelő ezután megnyitja a forrás
     <message>
         <source>Target: </source>
         <translation>Cél: </translation>
+    </message>
+</context>
+<context>
+    <name>OriginalPageView</name>
+    <message>
+        <source>Original</source>
+        <translation>Eredeti</translation>
     </message>
 </context>
 </TS>
