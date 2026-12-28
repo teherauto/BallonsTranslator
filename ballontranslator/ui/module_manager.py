@@ -2421,12 +2421,21 @@ class ModuleManager(QObject):
                 for key in ('img', 'inpainted', 'mask'):
                     inpaint_dict[key] = inpaint_dict[key][region].copy()
                 inpaint_dict['inpaint_rect'] = edit_rect
+            if 'selection_mask' in request:
+                # Selection geometry belongs to the drawing owner; carry the
+                # frozen boundary back without exposing it to backend APIs.
+                inpaint_dict['selection_mask'] = request['selection_mask']
             self.canvas_inpaint_finished.emit(inpaint_dict)
         else:
             reason = 'source image changed' if request is not None else 'page changed or request cancelled'
             LOGGER.info('Draw inpaint result discarded: %s, rectangle=%s', reason, inpaint_dict.get('inpaint_rect'))
             if request is not None:
                 self.canvas_inpaint_failed.emit()
+
+    def cancel_canvas_inpaint(self) -> None:
+        """Discard manual drawing requests while their native worker finishes."""
+        self._pending_canvas_inpaint = None
+        self._canvas_inpaint_request = None
 
     def _canvas_inpaint_source_matches(self, request: dict) -> bool:
         source = request['source']
@@ -2436,6 +2445,11 @@ class ModuleManager(QObject):
         if rect is not None:
             x1, y1, x2, y2 = rect
             source = source[y1:y2, x1:x2]
+            snapshot = request.get('source_mask')
+            if snapshot is not None:
+                mask = self.imgtrans_proj.mask_array
+                if mask is None or not np.array_equal(mask[y1:y2, x1:x2], snapshot):
+                    return False
         # Undo/redo can edit the same array. Ignore changes outside this crop.
         return np.array_equal(source, request['img'])
 
@@ -2488,6 +2502,13 @@ class ModuleManager(QObject):
                 self._pending_canvas_inpaint['prompt'] = override
             else:
                 profile.image_prompt = override
+        if 'selection_mask' in inpaint_dict:
+            self._pending_canvas_inpaint['selection_mask'] = inpaint_dict['selection_mask'].copy()
+        mask = self.imgtrans_proj.mask_array
+        rect = inpaint_dict.get('inpaint_rect')
+        if mask is not None and rect is not None:
+            x1, y1, x2, y2 = rect
+            self._pending_canvas_inpaint['source_mask'] = mask[y1:y2, x1:x2].copy()
         self._continue_canvas_inpaint()
 
     def _continue_canvas_inpaint(self) -> None:
@@ -2516,6 +2537,7 @@ class ModuleManager(QObject):
         self._canvas_inpaint_request = inpaint_dict
         worker_request = dict(inpaint_dict)
         worker_request.pop('source')
+        worker_request.pop('source_mask', None)
         worker_request.pop('inpainter')
         # Native modules may edit their input; keep the comparison snapshot intact.
         worker_request['img'] = inpaint_dict['img'].copy()

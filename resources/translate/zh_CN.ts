@@ -1262,6 +1262,36 @@ Delete：删除选中的锚点。Escape：取消当前拖动。</translation>
         <source>Mask Transparency</source>
         <translation type="vanished">掩膜透明度</translation>
     </message>
+    <message>
+        <location filename="../../ballontranslator/ui/drawingpanel.py" line="758"/>
+        <source>Shift-click to draw a straight line. Ctrl+Shift-click constrains it horizontally or vertically.</source>
+        <translation>按住 Shift 单击绘制直线；按住 Ctrl+Shift 单击绘制水平或垂直直线。</translation>
+    </message>
+    <message>
+        <location filename="../../ballontranslator/ui/drawingpanel.py" line="761"/>
+        <source>Hold Ctrl to accumulate brush strokes; release Ctrl to inpaint.</source>
+        <translation>按住 Ctrl 累积笔画，松开后执行修复。</translation>
+    </message>
+    <message>
+        <location filename="../../ballontranslator/ui/drawingpanel.py" line="766"/>
+        <source>Shape Fill: left-drag to fill, right-drag to erase</source>
+        <translation>形状填充：左键拖动填充，右键拖动擦除</translation>
+    </message>
+    <message>
+        <location filename="../../ballontranslator/ui/drawingpanel.py" line="767"/>
+        <location filename="../../ballontranslator/ui/drawingpanel.py" line="1542"/>
+        <source>Shape Fill</source>
+        <translation>形状填充</translation>
+    </message>
+    <message>
+        <location filename="../../ballontranslator/ui/drawingpanel.py" line="1542"/>
+        <source>Shape Erase</source>
+        <translation>形状擦除</translation>
+    </message>
+    <message>
+        <source>Selection Tool</source>
+        <translation>选区工具</translation>
+    </message>
 </context>
 <context>
     <name>EffectDeleteButton</name>
@@ -5576,62 +5606,55 @@ Each margin is capped at half the edit width or height, then limited to the padd
 <context>
     <name>RectPanel</name>
     <message>
-        <location filename="../../ballontranslator/ui/drawingpanel.py" line="644"/>
-        <source>Dilate</source>
-        <translation>膨胀</translation>
+        <source>Enable Use mask to change the mask method and dilation.</source>
+        <translation>勾选“使用掩膜”后即可更改掩膜提取方法和膨胀程度。</translation>
     </message>
     <message>
-        <location filename="../../ballontranslator/ui/drawingpanel.py" line="652"/>
-        <source>method 1</source>
-        <translation>方法1</translation>
-    </message>
-    <message>
-        <location filename="../../ballontranslator/ui/drawingpanel.py" line="653"/>
-        <source>method 2</source>
-        <translation>方法2</translation>
-    </message>
-    <message>
-        <location filename="../../ballontranslator/ui/drawingpanel.py" line="654"/>
-        <source>Use Existing Mask</source>
-        <translation>使用区域已有掩膜</translation>
-    </message>
-    <message>
-        <location filename="../../ballontranslator/ui/drawingpanel.py" line="657"/>
         <source>Use mask</source>
         <translation>使用掩膜</translation>
     </message>
     <message>
-        <location filename="../../ballontranslator/ui/drawingpanel.py" line="659"/>
+        <location filename="../../ballontranslator/ui/drawingpanel.py" line="589"/>
         <source>When unchecked, LLM inpainters receive no mask and the entire rectangle is replaced. Local inpainters treat the entire rectangle as masked.</source>
         <translation>取消勾选后，LLM 修复模型不接收掩膜，并替换整个矩形区域。本地修复模型则将整个矩形视为掩膜区域。</translation>
     </message>
     <message>
-        <location filename="../../ballontranslator/ui/drawingpanel.py" line="665"/>
+        <location filename="../../ballontranslator/ui/drawingpanel.py" line="301"/>
+        <source>Dilate</source>
+        <translation>膨胀</translation>
+    </message>
+    <message>
+        <location filename="../../ballontranslator/ui/drawingpanel.py" line="311"/>
+        <source>Use Existing Mask</source>
+        <translation>使用区域已有掩膜</translation>
+    </message>
+    <message>
+        <location filename="../../ballontranslator/ui/drawingpanel.py" line="314"/>
         <source>Auto</source>
         <translation>自动</translation>
     </message>
     <message>
-        <location filename="../../ballontranslator/ui/drawingpanel.py" line="666"/>
+        <location filename="../../ballontranslator/ui/drawingpanel.py" line="315"/>
         <source>run inpainting automatically.</source>
         <translation>自动运行修复函数.</translation>
     </message>
     <message>
-        <location filename="../../ballontranslator/ui/drawingpanel.py" line="668"/>
+        <location filename="../../ballontranslator/ui/drawingpanel.py" line="317"/>
         <source>Inpaint</source>
         <translation>图像修复</translation>
     </message>
     <message>
-        <location filename="../../ballontranslator/ui/drawingpanel.py" line="669"/>
+        <location filename="../../ballontranslator/ui/drawingpanel.py" line="318"/>
         <source>Space</source>
         <translation>空格</translation>
     </message>
     <message>
-        <location filename="../../ballontranslator/ui/drawingpanel.py" line="671"/>
+        <location filename="../../ballontranslator/ui/drawingpanel.py" line="320"/>
         <source>Delete</source>
         <translation>删除</translation>
     </message>
     <message>
-        <location filename="../../ballontranslator/ui/drawingpanel.py" line="672"/>
+        <location filename="../../ballontranslator/ui/drawingpanel.py" line="412"/>
         <source>Ctrl+D</source>
         <translation>Ctrl+D</translation>
     </message>
@@ -5647,6 +5670,68 @@ Each margin is capped at half the edit width or height, then limited to the padd
     <message>
         <source>kernel size: </source>
         <translation type="vanished">核大小: </translation>
+    </message>
+    <message>
+        <source>Negative values shrink the mask; positive values expand it.</source>
+        <translation>负值收缩掩膜，正值膨胀掩膜。</translation>
+    </message>
+    <message>
+        <source>Positive values expand the mask.</source>
+        <translation>正值膨胀掩膜。</translation>
+    </message>
+    <message>
+        <source>Rectangle</source>
+        <translation>矩形</translation>
+    </message>
+    <message>
+        <source>Lasso</source>
+        <translation>套索</translation>
+    </message>
+    <message>
+        <source>Polygon</source>
+        <translation>多边形</translation>
+    </message>
+    <message>
+        <source>Selection Help</source>
+        <translation>选区帮助</translation>
+    </message>
+    <message>
+        <source>Drag to create a rectangle selection (right button: restore original image).
+Cancel: Esc</source>
+        <translation>拖动创建矩形选区（右键恢复原图）
+取消：Esc</translation>
+    </message>
+    <message>
+        <source>Drag to create a lasso selection (right button: restore original image).
+Cancel: Esc</source>
+        <translation>拖动创建套索选区（右键恢复原图）
+取消：Esc</translation>
+    </message>
+    <message>
+        <source>Click vertices to create a polygon selection (right button: restore original image).
+Cancel: Esc
+Undo last vertex: Backspace
+Submit: Double-click, click the first vertex, or press Enter.</source>
+        <translation>逐点点击创建多边形选区（右键恢复原图）
+取消：Esc
+撤销顶点：Backspace
+提交：双击、点击起始顶点或按 Enter</translation>
+    </message>
+    <message>
+        <source>When unchecked, the whole selection is replaced without mask extraction.</source>
+        <translation>取消勾选后，直接替换整个选区，不提取掩膜。</translation>
+    </message>
+    <message>
+        <source>Selection</source>
+        <translation>选区</translation>
+    </message>
+    <message>
+        <source>Method 1: Edge Extraction</source>
+        <translation>方法1：边缘提取</translation>
+    </message>
+    <message>
+        <source>Method 2: Threshold Segmentation</source>
+        <translation>方法2：阈值分割</translation>
     </message>
 </context>
 <context>
