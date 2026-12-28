@@ -1,6 +1,9 @@
 import json
 import os
 import unittest
+from tempfile import TemporaryDirectory
+from pathlib import Path
+from PIL import Image
 from dataclasses import asdict
 from unittest.mock import Mock, patch
 
@@ -89,6 +92,116 @@ class ShapeFillTests(unittest.TestCase):
 
     def rendered(self) -> np.ndarray:
         return pixmap2ndarray(self.canvas.render_result_img())
+
+    def test_balloon_geometry_history_and_export(self) -> None:
+        editor = self.canvas.balloons
+        panel = self.panel.shapePanel
+        for kind in ('speech_ellipse', 'speech_rect'):
+            with self.subTest(kind=kind):
+                panel.shapeCombobox.setCurrentIndex(panel.shapeCombobox.findData(kind))
+                self.assertTrue(panel.bubble_tools.isVisible())
+                before = self.rendered()
+                self.drag(QPointF(15, 15), QPointF(75, 55))
+                self.assertTrue(editor.selected())
+                self.assertEqual(editor.records[0].kind, kind)
+                self.assertTrue(self.canvas.projstate_unsaved)
+                self.assertFalse(self.canvas.drawingLayer.drawed())
+                painted = self.rendered()
+                np.testing.assert_array_equal(painted[35, 45], (224, 40, 70, 255))
+                editor.clear()
+                np.testing.assert_array_equal(self.rendered(), painted)
+                self.drag(QPointF(45, 35), QPointF(50, 40))
+                self.assertAlmostEqual(editor.records[0].x, 20)
+                self.drag(editor.handles['tip'], QPointF(80, 90))
+                self.assertAlmostEqual(editor.records[0].ty, 90)
+                self.drag(editor.handles[1, 1], QPointF(90, 70))
+                self.assertAlmostEqual(editor.records[0].w, 70)
+                self.canvas.undo()
+                self.assertAlmostEqual(editor.records[0].w, 60)
+                self.canvas.redo()
+                self.assertAlmostEqual(editor.records[0].w, 70)
+                editor.action('delete')
+                np.testing.assert_array_equal(before, self.rendered())
+                self.assertFalse(editor.records)
+
+    def test_balloon_numeric_tail_and_style(self) -> None:
+        from qtpy.QtWidgets import QDialog, QSpinBox
+        from ballontranslator.ui.speech_bubbles import center
+        self.panel.shapePanel.shapeCombobox.setCurrentIndex(2)
+        editor = self.canvas.balloons
+        self.drag(QPointF(15, 15), QPointF(75, 55))
+
+        def accept(dialog):
+            for name, value in (('direction', 90), ('length', 26), ('width', 15), ('curve', 25)):
+                dialog.findChild(QSpinBox, name).setValue(value)
+            return 1
+
+        with patch.object(QDialog, 'exec_', accept):
+            editor.action('edit')
+        bubble = editor.records[0]
+        self.assertAlmostEqual(bubble.ty, 81, places=3)
+        self.assertAlmostEqual(bubble.tx, center(bubble).x(), places=3)
+        self.assertEqual((bubble.width, bubble.curve), (15, 25))
+        self.drag(editor.handles[1, 1], QPointF(85, 65))
+        self.assertAlmostEqual(editor.records[0].ty, 91, places=3)
+        self.panel.shapePanel.borderChecker.setChecked(True)
+        editor.action('style')
+        self.assertGreater(editor.records[0].border, 0)
+        self.canvas.undo()
+        self.assertEqual(editor.records[0].border, 0)
+
+    def test_balloon_page_round_trip_and_copy(self) -> None:
+        with TemporaryDirectory() as directory:
+            for name in ('a.png', 'b.png'):
+                Image.fromarray(self.project.img_array).save(Path(directory) / name)
+            self.project.load(directory)
+            self.canvas.updateCanvas()
+            self.panel.shapePanel.shapeCombobox.setCurrentIndex(2)
+            editor = self.canvas.balloons
+            self.drag(QPointF(10, 20), QPointF(80, 60))
+            editor.action('copy')
+            editor.action('duplicate')
+            self.assertEqual(len(editor.records), 2)
+            self.canvas.undo()
+            saved = self.rendered()
+            self.project.save()
+            self.project.set_current_img('b.png')
+            self.canvas.updateCanvas()
+            self.assertFalse(editor.items)
+            editor.action('paste')
+            self.assertEqual(len(editor.records), 1)
+            self.project.save()
+            reopened = ProjImgTrans(directory)
+            self.assertEqual(self.project.speech_bubbles, reopened.speech_bubbles)
+            reopened.set_current_img('a.png')
+            self.canvas.imgtrans_proj = reopened
+            self.canvas.updateCanvas()
+            np.testing.assert_array_equal(saved, self.rendered())
+            self.drag(QPointF(40, 40), QPointF(45, 45))
+            self.assertEqual(editor.records[0].x, 15)
+
+    def test_balloon_handles_at_zoom_and_cancel(self) -> None:
+        from dataclasses import replace
+        self.panel.shapePanel.shapeCombobox.setCurrentIndex(3)
+        editor = self.canvas.balloons
+        self.canvas.scaleImage(2)
+        self.drag(QPointF(10, 20), QPointF(75, 60))
+        editor.change(replace(editor.records[0], locked=True))
+        initial = editor.records[0]
+        self.drag(QPointF(40, 40), QPointF(44, 41))
+        self.assertEqual(editor.records[0].tx, initial.tx)
+        self.drag(editor.handles['left'], editor.handles['left']+QPointF(5, 0))
+        self.assertNotEqual(editor.records[0].width, initial.width)
+        self.drag(editor.handles['curve'], editor.handles['curve']+QPointF(5, 0))
+        self.assertNotEqual(editor.records[0].curve, 0)
+        self.drag(editor.handles['rotate'], QPointF(88, 41))
+        self.assertAlmostEqual(editor.records[0].angle, 90)
+        last = editor.records[0]
+        editor.press(QPointF(45, 42))
+        editor.move(QPointF(55, 45))
+        self.window.shortcutEscape()
+        self.assertEqual(editor.records[0], last)
+        self.assertFalse(editor.preview.isVisible())
 
     def test_rectangle_drag_undo_redo_and_source_preservation(self) -> None:
         before = self.rendered()

@@ -875,11 +875,14 @@ class PenConfigPanel(Widget):
 
 
 class ShapeFillPanel(Widget):
-    def __init__(self, parent: Widget | None = None) -> None:
+    def __init__(self, editor, parent: Widget | None = None) -> None:
         super().__init__(parent)
+        self.editor = editor
         self.shapeCombobox = QComboBox(self)
         self.shapeCombobox.addItem(self.tr('Rectangle'), 'rectangle')
         self.shapeCombobox.addItem(self.tr('Ellipse'), 'ellipse')
+        self.shapeCombobox.addItem(self.tr('Elliptical bubble'), 'speech_ellipse')
+        self.shapeCombobox.addItem(self.tr('Rectangular bubble'), 'speech_rect')
         self.shapeCombobox.currentIndexChanged.connect(self.on_shape_changed)
         self.colorPicker = ColorPickerLabel(self)
         self.colorPicker.setPickerColor(QColor(pcfg.drawpanel.shape_fill_color))
@@ -923,8 +926,31 @@ class ShapeFillPanel(Widget):
         self.borderColorLabel = ToolNameLabel(100, self.tr('Border Color'))
         layout.addWidget(self.borderColorLabel, 5, 0)
         layout.addWidget(self.borderColorPicker, 5, 1, Qt.AlignmentFlag.AlignLeft)
+        self.bubble_tools = Widget(self)
+        tools = QGridLayout(self.bubble_tools)
+        tools.setContentsMargins(0, 0, 0, 0)
+        for i, (action, label) in enumerate((
+            ('edit', self.tr('Edit bubble')), ('style', self.tr('Apply style')),
+            ('copy', self.tr('Copy')), ('paste', self.tr('Paste')),
+            ('duplicate', self.tr('Duplicate')), ('delete', self.tr('Delete')),
+        )):
+            button = QPushButton(label, self.bubble_tools)
+            button.setProperty('bubbleAction', action)
+            button.clicked.connect(self.bubble_action)
+            if action != 'paste':
+                button.setEnabled(False)
+                editor.selection_changed.connect(button.setEnabled)
+            tools.addWidget(button, i//2, i%2)
+        hint = QLabel(self.tr('Drag to draw. Click a bubble to edit. Orange handles: tail and rotation. Right click to deselect.'))
+        hint.setWordWrap(True)
+        tools.addWidget(hint, 3, 0, 1, 2)
+        layout.addWidget(self.bubble_tools, 6, 0, 1, 2)
+        self.bubble_tools.hide()
         layout.setVerticalSpacing(14)
         self.sync_border_controls()
+
+    def bubble_action(self) -> None:
+        self.editor.action(self.sender().property('bubbleAction'))
 
     def sync_border_controls(self) -> None:
         enabled = self.borderChecker.isChecked()
@@ -961,7 +987,10 @@ class ShapeFillPanel(Widget):
         pcfg.drawpanel.shape_fill_alpha = value
 
     def on_shape_changed(self) -> None:
+        self.editor.canvas.cancel_shape_fill()
+        self.editor.clear()
         pcfg.drawpanel.shape_fill_shape = self.shapeCombobox.currentData()
+        self.bubble_tools.setVisible(pcfg.drawpanel.shape_fill_shape in ('speech_ellipse', 'speech_rect'))
 
     def on_color_changed(self, valid: bool) -> None:
         if valid:
@@ -1437,7 +1466,7 @@ class DrawingPanel(Widget):
         self.shapeTool.setAccessibleName(self.tr('Shape Fill'))
         self.shapeTool.checked.connect(self.on_use_shapetool)
         self.shapeTool.stateChanged.connect(self.on_shapechecker_changed)
-        self.shapePanel = ShapeFillPanel()
+        self.shapePanel = ShapeFillPanel(canvas.balloons)
 
         toolboxlayout = WrappingHBoxLayout()
         toolboxlayout.setAlignment(Qt.AlignmentFlag.AlignLeft)
@@ -2035,6 +2064,7 @@ class DrawingPanel(Widget):
     def on_shapechecker_changed(self) -> None:
         if not self.shapeTool.isChecked():
             self.canvas.cancel_shape_fill()
+            self.canvas.balloons.clear()
 
     def on_brushchecker_changed(self) -> None:
         if not self.sender().isChecked():

@@ -28,6 +28,7 @@ from .text_engine.effects.alpha_mask_edit_session import TextAlphaMaskEditSessio
 from .custom_widget import ScrollBar, FadeLabel
 from .image_edit import ImageEditMode, DrawingLayer, StrokeImgItem, PenShape, shape_fill_image, shape_fill_path
 from .page_search_widget import PageSearchWidget
+from .speech_bubbles import SpeechBubbleEditor
 from .text_engine.editing.commands import MoveByKeyCommand
 from .text_engine.editing.duplicate import (
     DUPLICATE_SHORTCUT,
@@ -135,11 +136,11 @@ class CustomGV(QGraphicsView):
 
         modifiers = e.modifiers()
         if e.matches(QKeySequence.StandardKey.Paste):
-            if self.canvas.handle_ctrlv():
+            if self.canvas.balloons.action('paste') or self.canvas.handle_ctrlv():
                 e.accept()
                 return
         elif e.matches(QKeySequence.StandardKey.Copy):
-            if self.canvas.handle_ctrlc():
+            if self.canvas.balloons.action('copy') or self.canvas.handle_ctrlc():
                 e.accept()
                 return
         elif modifiers & Qt.KeyboardModifier.ControlModifier and modifiers & Qt.KeyboardModifier.ShiftModifier:
@@ -351,6 +352,7 @@ class Canvas(QGraphicsScene):
         self.addItem(self.baseLayer)
         self.inpaintLayer.setParentItem(self.baseLayer)
         self.drawingLayer.setParentItem(self.baseLayer)
+        self.balloons = SpeechBubbleEditor(self)
         self.textLayer.setParentItem(self.baseLayer)
         self.orderBadgeLayer.setParentItem(self.textLayer)
         self.txtblkShapeControl.setParentItem(self.baseLayer)
@@ -606,6 +608,8 @@ class Canvas(QGraphicsScene):
             self.refresh_text_shape_control()
 
     def render_result_img(self) -> QImage:
+        # Export the committed object, never the temporary drag preview.
+        self.balloons.cancel()
         self.txtblkShapeControl.cancelDrag()
         self.text_move_session.cancel()
         self.inpaintLayer.hide()
@@ -765,6 +769,8 @@ class Canvas(QGraphicsScene):
         self.baseLayer.setScale(self.scale_factor)
 
         if scale_changed:
+            self.balloons.cancel()
+            self.balloons.update_guides()
             self.adjustScrollBar(self.gv.horizontalScrollBar(), factor)
             self.adjustScrollBar(self.gv.verticalScrollBar(), factor)
             self.scalefactor_changed.emit()
@@ -1188,6 +1194,8 @@ class Canvas(QGraphicsScene):
         return True
 
     def cancel_shape_fill(self) -> bool:
+        if self.balloons.cancel():
+            return True
         if self._shape_fill_origin is None:
             return False
         self._shape_fill_origin = None
@@ -1363,6 +1371,10 @@ class Canvas(QGraphicsScene):
             self.path_reorder_finished.emit(touched_ids)
 
     def mouseMoveEvent(self, event: QGraphicsSceneMouseEvent) -> None:
+        if self.balloons.drag is not None:
+            self.balloons.move(self.baseLayer.mapFromScene(event.scenePos()))
+            event.accept()
+            return
         if self.text_move_session.handle_mouse_move(event):
             event.accept()
             return
@@ -1588,6 +1600,13 @@ class Canvas(QGraphicsScene):
                 event.accept()
                 return
             if self.drawMode() and self.image_edit_mode == ImageEditMode.ShapeFillTool:
+                if self.balloons.active():
+                    if btn == Qt.MouseButton.LeftButton:
+                        self.balloons.press(self.baseLayer.mapFromScene(event.scenePos()))
+                    elif btn == Qt.MouseButton.RightButton:
+                        self.balloons.clear()
+                    event.accept()
+                    return
                 if self._shape_fill_origin is None and btn in (
                     Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton,
                 ):
@@ -1657,6 +1676,10 @@ class Canvas(QGraphicsScene):
 
     def mouseReleaseEvent(self, event: QGraphicsSceneMouseEvent) -> None:
         btn = event.button()
+        if self.balloons.drag is not None and btn == Qt.MouseButton.LeftButton:
+            self.balloons.release(self.baseLayer.mapFromScene(event.scenePos()))
+            event.accept()
+            return
         bubble = self.txtblkShapeControl.bubble_control
         grabber = self.mouseGrabberItem()
         if (btn == Qt.MouseButton.RightButton and bubble.isVisible()
@@ -1855,6 +1878,7 @@ class Canvas(QGraphicsScene):
         self.clearSelection()
         self.setProjSaveState(False)
         self.updateLayers()
+        self.balloons.refresh()
 
         if not self.imgtrans_proj.img_valid:
             # No page to show, as after a project is closed: clear the last
@@ -1917,6 +1941,7 @@ class Canvas(QGraphicsScene):
             self.mask_region_hover_left.emit()
 
     def setPaintMode(self, painting: bool) -> None:
+        self.balloons.clear()
         self.reset_brush_line()
         self.text_move_session.cancel()
         self.cancel_shape_fill()

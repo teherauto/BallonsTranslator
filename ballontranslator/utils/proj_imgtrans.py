@@ -13,6 +13,7 @@ from typing import BinaryIO, Optional, Tuple, Union, List, Dict
 from PIL import Image
 
 from .logger import logger as LOGGER
+from .speech_bubble import load_speech_bubbles
 from .io_utils import find_all_imgs, imread, imwrite, NumpyEncoder
 from .textblock import (
     FontFormat,
@@ -165,6 +166,7 @@ class ProjImgTrans:
         self._raster_asset_cache.clear()
         self.directory: str = None
         self.pages: Dict[str, List[TextBlock]] = {}
+        self.speech_bubbles = {}
         self._pagename2idx = {}
         self._idx2pagename = {}
         self._image_info = {}
@@ -657,6 +659,7 @@ class ProjImgTrans:
             self._idx2pagename = {}
             self.not_found_pages = {}
             page_dict = proj_dict['pages']
+            self.speech_bubbles = load_speech_bubbles(proj_dict.get('speech_bubbles', {}))
             not_found_pages = list(page_dict.keys())
             found_pages = find_all_imgs(img_dir=self.directory, abs_path=False, sort=True)
             for ii, imname in enumerate(found_pages):
@@ -1011,6 +1014,7 @@ class ProjImgTrans:
         self.set_current_img(None)
         imglist = find_all_imgs(self.directory, abs_path=False, sort=True)
         self.pages = {}
+        self.speech_bubbles = {}
         self._pagename2idx = {}
         self._idx2pagename = {}
         self._image_info = {}
@@ -1050,6 +1054,11 @@ class ProjImgTrans:
             'current_img': self.current_img,
             'image_info': image_info,
         }
+        if self.speech_bubbles:
+            project['speech_bubbles'] = {
+                page: [vars(bubble).copy() for bubble in records]
+                for page, records in self.speech_bubbles.items() if records
+            }
         memory_record = self.get_llm_compact_memory()
         if memory_record is not None:
             project['llm_compact_memory'] = memory_record

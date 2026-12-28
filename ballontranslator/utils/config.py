@@ -339,7 +339,7 @@ class DrawPanelConfig(Config):
             if not isinstance(value, str) or (name == 'inpainter' and not value.strip()):
                 LOGGER.warning('Discard invalid drawpanel.%s config.', name)
                 setattr(self, name, default)
-        if self.shape_fill_shape not in ('rectangle', 'ellipse'):
+        if self.shape_fill_shape not in ('rectangle', 'ellipse', 'speech_rect', 'speech_ellipse'):
             LOGGER.warning('Discard invalid drawpanel.shape_fill_shape %r.', self.shape_fill_shape)
             self.shape_fill_shape = 'rectangle'
         if (

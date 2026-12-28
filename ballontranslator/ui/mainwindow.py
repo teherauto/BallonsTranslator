@@ -1204,7 +1204,7 @@ class MainWindow(mainwindow_cls):
             self.st_manager.capitalize_selected_textitems
         )
         shortcutDuplicate = QShortcut(QKeySequence(DUPLICATE_SHORTCUT), self)
-        shortcutDuplicate.activated.connect(duplicate_selected_blocks)
+        shortcutDuplicate.activated.connect(self.shortcutDuplicate)
 
         shortcutDelete = QShortcut(QKeySequence.StandardKey.Delete, self)
         shortcutDelete.activated.connect(self.shortcutDelete)
@@ -1300,8 +1300,14 @@ class MainWindow(mainwindow_cls):
         if self.textPanel.formatpanel.isVisible():
             self.textPanel.formatpanel.toggle_bold()
 
+    def shortcutDuplicate(self) -> None:
+        if not self.canvas.balloons.action('duplicate'):
+            duplicate_selected_blocks()
+
     def shortcutDelete(self):
         if self.canvas.gv.isVisible():
+            if self.canvas.balloons.action('delete'):
+                return
             if self.canvas.txtblkShapeControl.handle_shortcut(
                 QKEY.Key_Delete, Qt.KeyboardModifier.NoModifier,
             ):
@@ -1712,6 +1718,9 @@ class MainWindow(mainwindow_cls):
         edit.setTextCursor(cursor)
 
     def shortcutEscape(self) -> None:
+        if self.canvas.balloons.selected() or self.canvas.balloons.drag is not None:
+            self.canvas.balloons.clear()
+            return
         if self.canvas.cancel_selection():
             return
         if self.canvas.mask_region_mode:

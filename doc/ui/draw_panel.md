@@ -157,7 +157,24 @@ and keep workers independent of widget lifetime.
 
 ## History and persistence
 
-Pen and shape edits belong to the drawing layer; inpaint and restoration belong
+Editable speech bubbles are vector siblings of the Shape Fill previews under
+the drawing layer. They sit above raster marks and below text. They are not
+OCR flow outlines, and never enter the flattened inpainted image. The final
+scene render includes the committed paths but excludes handles and live drafts.
+The optional project field `speech_bubbles` maps page names to ordered records
+in image pixels. Keep this data independent of text detection and translation.
+
+With either bubble tool active, drag empty space to create a bubble or drag
+its body to move it. Square handles resize it. The top round handle rotates;
+the other round handles adjust tail width, curvature and tip. Right click
+deselects instead of erasing. Edit Bubble accepts a tip angle in page axes
+(0 right, 90 down) and a length measured from the body edge. An unlocked tail
+moves with its body; pinning preserves the tip's page position. Apply Style
+copies the current Shape Fill colors, alpha and border onto the selection.
+Each completed gesture is one drawing-history command. Test page switching,
+project round trips and export without guides in `tests/test_shape_fill.py`.
+
+Pen and raster shape edits belong to the drawing layer; inpaint and restoration belong
 to the page image and mask. Keep those targets separate and route commands through
 the canvas so undo and dirty-state accounting stay consistent. Shape fill must
 not acquire an inpainting dependency.

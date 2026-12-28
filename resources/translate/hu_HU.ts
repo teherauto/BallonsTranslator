@@ -6984,6 +6984,42 @@ Véglegesítés: Kattintson duplán, kattintson az első csúcsra vagy nyomja me
 <context>
     <name>ShapeFillPanel</name>
     <message>
+        <source>Elliptical bubble</source>
+        <translation>Elliptikus szövegbuborék</translation>
+    </message>
+    <message>
+        <source>Rectangular bubble</source>
+        <translation>Négyszögletes szövegbuborék</translation>
+    </message>
+    <message>
+        <source>Edit bubble</source>
+        <translation>Szerkesztés</translation>
+    </message>
+    <message>
+        <source>Apply style</source>
+        <translation>Stílus alkalmazása</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Másolás</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Beillesztés</translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation>Duplikálás</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Törlés</translation>
+    </message>
+    <message>
+        <source>Drag to draw. Click a bubble to edit. Orange handles: tail and rotation. Right click to deselect.</source>
+        <translation>Húzással rajzolhat, kattintással kijelölhet egy buborékot. A narancssárga pontokkal a farok és a forgatás állítható. Jobb kattintásra megszűnik a kijelölés.</translation>
+    </message>
+    <message>
         <location filename="../../ballontranslator/ui/drawingpanel.py" line="476"/>
         <source>Rectangle</source>
         <translation>Négyzet</translation>
@@ -7360,6 +7396,73 @@ Véglegesítés: Kattintson duplán, kattintson az első csúcsra vagy nyomja me
     <message>
         <source>Original</source>
         <translation>Eredeti</translation>
+    </message>
+</context>
+<context>
+    <name>SpeechBubbleEditor</name>
+    <message>
+        <source>Cancel</source>
+        <translation>Mégse</translation>
+    </message>
+    <message>
+        <source>Elliptical bubble</source>
+        <translation>Elliptikus szövegbuborék</translation>
+    </message>
+    <message>
+        <source>Rectangular bubble</source>
+        <translation>Négyszögletes szövegbuborék</translation>
+    </message>
+    <message>
+        <source>Shape</source>
+        <translation>Alakzat</translation>
+    </message>
+    <message>
+        <source>Edit speech bubble</source>
+        <translation>Szövegbuborék szerkesztése</translation>
+    </message>
+    <message>
+        <source>Speech bubble</source>
+        <translation>Szövegbuborék</translation>
+    </message>
+    <message>
+        <source>Width (px)</source>
+        <translation>Szélesség (px)</translation>
+    </message>
+    <message>
+        <source>Height (px)</source>
+        <translation>Magasság (px)</translation>
+    </message>
+    <message>
+        <source>Rotation (°)</source>
+        <translation>Forgatás (°)</translation>
+    </message>
+    <message>
+        <source>Corner radius (px)</source>
+        <translation>Sarokkerekítés (px)</translation>
+    </message>
+    <message>
+        <source>Tail width (px)</source>
+        <translation>Farok szélessége (px)</translation>
+    </message>
+    <message>
+        <source>Curvature (%)</source>
+        <translation>Görbület (%)</translation>
+    </message>
+    <message>
+        <source>Tail length (px)</source>
+        <translation>Farok hossza (px)</translation>
+    </message>
+    <message>
+        <source>Tail angle (°)</source>
+        <translation>Farok iránya (°)</translation>
+    </message>
+    <message>
+        <source>Show tail</source>
+        <translation>Farok megjelenítése</translation>
+    </message>
+    <message>
+        <source>Pin tip to page</source>
+        <translation>Farok végpontjának rögzítése az oldalon</translation>
     </message>
 </context>
 </TS>
