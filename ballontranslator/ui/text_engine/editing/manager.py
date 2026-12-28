@@ -384,6 +384,7 @@ class SceneTextManager(QObject):
         self.canvas.delete_textblks.connect(self.onDeleteBlkItems)
         self.canvas.copy_textblks.connect(self.onCopyBlkItems)
         self.canvas.paste_textblks.connect(self.onPasteBlkItems)
+        self.canvas.paste_textblks_in_place.connect(self.onPasteBlkItemsInPlace)
         self.canvas.format_textblks.connect(self.onFormatTextblks)
         self.canvas.layout_textblks.connect(self.onAutoLayoutTextblks)
         self.canvas.reset_angle.connect(self.onResetAngle)
@@ -585,12 +586,15 @@ class SceneTextManager(QObject):
                 item.setPlainText(translation)
         return item
 
-    def addTextBlock(self, blk: Union[TextBlock, TextBlkItem] = None) -> TextBlkItem:
+    def addTextBlock(
+        self, blk: Union[TextBlock, TextBlkItem] = None, *, preserve_layout: bool = False,
+    ) -> TextBlkItem:
         if isinstance(blk, TextBlkItem):
             blk_item = blk
             blk_item.idx = len(self.textblk_item_list)
         else:
-            blk_item = self._create_text_item(blk, len(self.textblk_item_list))
+            blk_item = (TextBlkItem(blk, len(self.textblk_item_list), show_rect=self.canvas.textblock_mode)
+                        if preserve_layout else self._create_text_item(blk, len(self.textblk_item_list)))
         self.addTextBlkItem(blk_item)
 
         pair_widget = TransPairWidget(len(self.pairwidget_list), pcfg.fold_textarea)
@@ -806,7 +810,7 @@ class SceneTextManager(QObject):
         if len(selected_blks) > 0:
             self.canvas.push_undo_command(DeleteBlkItemsCommand(selected_blks, mode, self))
 
-    def onCopyBlkItems(self):
+    def onCopyBlkItems(self) -> None:
         selected_blks = self.canvas.selected_text_items()
         if len(selected_blks) == 0 and self.txtblkShapeControl.blk_item is not None:
             selected_blks.append(self.txtblkShapeControl.blk_item)
@@ -819,26 +823,36 @@ class SceneTextManager(QObject):
             self.updateTextBlkList()
 
         pos = selected_blks[0].blk.bounding_rect()
-        pos_x = int(pos[0] + pos[2] / 2)
-        pos_y = int(pos[1] + pos[3] / 2)
+        # Keep the clipboard blocks in page coordinates. Cursor paste uses
+        # the same first-block anchor for the whole selection.
+        self.canvas.clipboard_blk_origin = (
+            int(pos[0] + pos[2] / 2), int(pos[1] + pos[3] / 2),
+        )
 
         textlist = []
         for blkitem in selected_blks:
-            blk = copy.deepcopy(blkitem.blk)
-            blk.adjust_pos(-pos_x, -pos_y)
-            self.canvas.clipboard_blks.append(blk)
+            self.canvas.clipboard_blks.append(copy.deepcopy(blkitem.blk))
             textlist.append(blkitem.toPlainText().strip())
         textlist = '\n'.join(textlist)
         self.app_clipborad.setText(textlist, QClipboard.Mode.Clipboard)
 
 
-    def onPasteBlkItems(self, pos: QPointF):
+    def onPasteBlkItems(self, pos: QPointF | None) -> None:
         if pos is None:
             pos_x, pos_y = 0, 0
         else:
             pos_x, pos_y = pos.x(), pos.y()
             pos_x = int(pos_x / self.canvas.scale_factor)
             pos_y = int(pos_y / self.canvas.scale_factor)
+        origin_x, origin_y = self.canvas.clipboard_blk_origin
+        self._paste_clipboard_blocks(pos_x - origin_x, pos_y - origin_y)
+
+    def onPasteBlkItemsInPlace(self) -> None:
+        self._paste_clipboard_blocks(0, 0, preserve_layout=True)
+
+    def _paste_clipboard_blocks(
+        self, dx: int, dy: int, *, preserve_layout: bool = False,
+    ) -> None:
         blkitem_list, pair_widget_list = [], []
         groups: dict[str, str] = {}
         for blk in self.canvas.clipboard_blks:
@@ -847,8 +861,9 @@ class SceneTextManager(QObject):
                 if blk.bubble_group not in groups:
                     groups[blk.bubble_group] = uuid4().hex
                 blk.bubble_group = groups[blk.bubble_group]
-            blk.adjust_pos(pos_x, pos_y)
-            blkitem = self.addTextBlock(blk)
+            if dx or dy:
+                blk.adjust_pos(dx, dy)
+            blkitem = self.addTextBlock(blk, preserve_layout=preserve_layout)
             pairw = self.pairwidget_list[-1]
             blkitem_list.append(blkitem)
             pair_widget_list.append(pairw)

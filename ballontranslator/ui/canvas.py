@@ -188,6 +188,7 @@ class Canvas(QGraphicsScene):
     delete_textblks = Signal(int)
     copy_textblks = Signal()
     paste_textblks = Signal(QPointF)
+    paste_textblks_in_place = Signal()
     copy_src_signal = Signal()
     paste_src_signal = Signal()
 
@@ -369,6 +370,7 @@ class Canvas(QGraphicsScene):
         self.pan_initial_pos = QPoint(0, 0)
 
         self.clipboard_blks: List[TextBlock] = []
+        self.clipboard_blk_origin: tuple[int, int] = (0, 0)
 
         self.drop_folder: str = None
         self.block_selection_signal = False
@@ -1746,6 +1748,8 @@ class Canvas(QGraphicsScene):
             paste_act.setShortcut(QKeySequence.StandardKey.Paste)
             duplicate_act = menu.addAction(self.tr("Duplicate"))
             duplicate_act.setShortcut(QKeySequence(DUPLICATE_SHORTCUT))
+            paste_in_place_act = menu.addAction(self.tr("Paste at original position"))
+            paste_in_place_act.setEnabled(bool(self.clipboard_blks))
             delete_act = menu.addAction(self.tr("Delete"))
             delete_act.setShortcut(QKeySequence("Ctrl+D"))
             copy_src_act = menu.addAction(self.tr("Copy source text"))
@@ -1780,6 +1784,8 @@ class Canvas(QGraphicsScene):
                 self.on_paste()
             elif rst == duplicate_act:
                 duplicate_selected_blocks()
+            elif rst == paste_in_place_act:
+                self.paste_textblks_in_place.emit()
             elif rst == copy_src_act:
                 self.copy_src_signal.emit()
             elif rst == paste_src_act:
