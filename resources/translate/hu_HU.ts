@@ -216,6 +216,14 @@
 <context>
     <name>BottomBar</name>
     <message>
+        <source>Translation opacity</source>
+        <translation>Fordítás</translation>
+    </message>
+    <message>
+        <source>Translation opacity in paint mode (0–100%)</source>
+        <translation>A fordítás láthatósága rajzoló módban (0–100%)</translation>
+    </message>
+    <message>
         <location filename="../../ballontranslator/ui/mainwindowbars.py" line="663"/>
         <source>Text Detector</source>
         <translation>SzövegFelismerő</translation>

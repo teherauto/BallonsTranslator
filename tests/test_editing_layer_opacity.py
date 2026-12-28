@@ -18,7 +18,7 @@ from ballontranslator.ui.mainwindow import MainWindow
 from ballontranslator.ui.mainwindowbars import BottomBar
 from ballontranslator.ui.misc import pixmap2ndarray
 from ballontranslator.ui.text_engine.item import TextBlkItem
-from ballontranslator.utils.config import DrawPanelConfig, pcfg
+from ballontranslator.utils.config import DrawPanelConfig, ProgramConfig, json_dump_program_config, pcfg
 from ballontranslator.utils.io_utils import imread, imwrite
 from ballontranslator.utils.proj_imgtrans import ProjImgTrans
 from ballontranslator.utils.textblock import TextBlock
@@ -49,6 +49,7 @@ class EditingLayerOpacityTests(unittest.TestCase):
         self.bar = BottomBar(self.window)
         self.bar.editingLayerSlider.valueChanged.connect(self.canvas.setEditingLayerOpacityBySlider)
         self.bar.originalSlider.valueChanged.connect(self.canvas.setOriginalTransparencyBySlider)
+        self.bar.translationSlider.valueChanged.connect(self.canvas.set_draw_translation_opacity)
         layout = QVBoxLayout(central)
         layout.addWidget(self.canvas.gv)
         layout.addWidget(self.panel)
@@ -82,6 +83,55 @@ class EditingLayerOpacityTests(unittest.TestCase):
         pcfg.drawpanel = self.old_config
         pcfg.original_transparency = self.old_original
         pcfg.mask_transparency = self.old_mask
+
+    def test_paint_translation_preview_is_independent_and_read_only(self) -> None:
+        with patch.object(pcfg, 'draw_translation_opacity', 0):
+            self.panel.shapePanel.shapeCombobox.setCurrentIndex(2)
+            editor = self.canvas.balloons
+            editor.press(QPointF(5, 5))
+            editor.release(QPointF(110, 55))
+            editor.clear()
+            reference = pixmap2ndarray(self.canvas.render_result_img())
+            host = SimpleNamespace(canvas=self.canvas, bottomBar=self.bar,
+                                   rightComicTransStackPanel=Mock(), st_manager=Mock(), setTextBlockMode=Mock())
+            host.st_manager.setTextEditMode.side_effect = self.canvas.textLayer.setVisible
+            self.bar.paintChecker.setChecked(True)
+            MainWindow.setPaintMode(host)
+            self.assertTrue(self.bar.translationSlider.isVisible())
+            self.assertFalse(self.canvas.textLayer.isVisible())
+            viewport = self.canvas.gv.viewport()
+            origin = self.canvas.gv.mapFromScene(QPointF(0, 0))
+            images = []
+            for value in (0, 50, 100):
+                self.bar.translationSlider.setValue(value)
+                self.app.processEvents()
+                preview = viewport.grab().copy(origin.x(), origin.y(), 120, 120)
+                images.append(pixmap2ndarray(preview).astype(float))
+                self.assertFalse(self.text_item.isEnabled())
+                self.assertEqual(self.canvas.textLayer.opacity(), value / 100)
+                self.assertEqual(self.canvas.drawingLayer.opacity(), 1)
+                np.testing.assert_array_equal(pixmap2ndarray(self.canvas.render_result_img()), reference)
+                self.assertEqual(self.canvas.textLayer.isVisible(), value != 0)
+            self.assertTrue(np.any(images[0] != images[2]))
+            np.testing.assert_allclose(images[1], (images[0]+images[2])/2, atol=2)
+            np.testing.assert_array_equal(images[0][60:], images[2][60:])
+            self.bar.editingLayerSlider.setValue(35)
+            self.assertEqual(self.canvas.textLayer.opacity(), 1)
+            self.bar.texteditChecker.setChecked(True)
+            MainWindow.setTextEditMode(host)
+            self.assertFalse(self.bar.translationSlider.isVisible())
+            self.assertTrue(self.text_item.isEnabled())
+            self.assertEqual(self.canvas.textLayer.opacity(), .35)
+
+    def test_draw_translation_setting_round_trip(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, 'config.json')
+            with open(path, 'w', encoding='utf8') as stream:
+                stream.write(json_dump_program_config(ProgramConfig(draw_translation_opacity=63)))
+            self.assertEqual(ProgramConfig.load(path).draw_translation_opacity, 63)
+        self.assertEqual(ProgramConfig().draw_translation_opacity, 0)
+        with self.assertLogs('BallonTranslator', level='WARNING'):
+            self.assertEqual(ProgramConfig(draw_translation_opacity=101).draw_translation_opacity, 0)
 
     def test_slider_dims_both_layers_without_changing_drawing_pixels(self) -> None:
         drawing = pixmap2ndarray(self.canvas.drawingLayer.get_drawed_pixmap())

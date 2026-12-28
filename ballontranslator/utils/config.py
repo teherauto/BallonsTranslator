@@ -493,6 +493,7 @@ class ProgramConfig(Config):
     imgtrans_textedit: bool = True
     imgtrans_textblock: bool = True
     mask_transparency: float = 0.
+    draw_translation_opacity: int = 0
     original_transparency: float = 0.
     original_side_by_side: str = 'off'
     open_recent_on_startup: bool = True 
@@ -560,6 +561,9 @@ class ProgramConfig(Config):
     custom_colors: List[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
+        if type(self.draw_translation_opacity) is not int or not 0 <= self.draw_translation_opacity <= 100:
+            LOGGER.warning('Discard invalid draw_translation_opacity: %r.', self.draw_translation_opacity)
+            self.draw_translation_opacity = 0
         if self.original_side_by_side not in ORIGINAL_SIDE_BY_SIDE_OPTIONS:
             LOGGER.warning('Discard invalid original_side_by_side config: %r.', self.original_side_by_side)
             self.original_side_by_side = ProgramConfig.original_side_by_side

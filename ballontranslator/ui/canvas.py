@@ -339,6 +339,7 @@ class Canvas(QGraphicsScene):
         self.drawingLayer = DrawingLayer()
         self.drawingLayer.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
         self.textLayer = QGraphicsPixmapItem()
+        self.translation_preview = False
         self.orderBadgeLayer = QGraphicsRectItem()
         self.orderBadgeLayer.setZValue(100.0)
 
@@ -690,7 +691,7 @@ class Canvas(QGraphicsScene):
                 item.set_export_effect_render(False)
             for item in text_items:
                 if item.scene() is self:
-                    item.set_ui_guide_suppressed(False)
+                    item.set_ui_guide_suppressed(self.translation_preview)
             if scale_before != 1:
                 self._set_scene_scale(scale_before, refresh_control=False)
                 if self.hscroll_bar.value() != hb_pos:
@@ -744,8 +745,28 @@ class Canvas(QGraphicsScene):
 
     def setEditingLayerOpacityBySlider(self, slider_value: int) -> None:
         opacity = slider_value / 100
-        self.textLayer.setOpacity(opacity)
+        if not self.translation_preview:
+            self.textLayer.setOpacity(opacity)
         self.drawingLayer.setOpacity(opacity)
+
+    def set_draw_translation_opacity(self, value: int) -> None:
+        pcfg.draw_translation_opacity = value
+        if self.translation_preview:
+            self.textLayer.setOpacity(value / 100)
+            self.textLayer.setVisible(value > 0)
+
+    def set_translation_preview(self, painting: bool) -> None:
+        """Show read-only text above the drawing tools without exporting review opacity."""
+        if self.translation_preview != painting:
+            self.translation_preview = painting
+            self.textLayer.setEnabled(not painting)
+            for item in self.textLayer.childItems():
+                if isinstance(item, TextBlkItem):
+                    item.set_ui_guide_suppressed(painting)
+        if painting:
+            self.set_draw_translation_opacity(pcfg.draw_translation_opacity)
+        else:
+            self.textLayer.setOpacity(self.drawingLayer.opacity())
 
     def adjustScrollBar(self, scrollBar: QScrollBar, factor: float):
         scrollBar.setValue(int(factor * scrollBar.value() + ((factor - 1) * scrollBar.pageStep() / 2)))
@@ -1221,6 +1242,7 @@ class Canvas(QGraphicsScene):
     def attach_text_item(self, item: TextBlkItem) -> None:
         """Attach a text item and its badge to their canvas-owned layers."""
         item.setParentItem(self.textLayer)
+        item.set_ui_guide_suppressed(self.translation_preview)
         item.effect_renderer.project_assets_changed()
         item.set_order_badge_layer(self.orderBadgeLayer)
         item.set_order_badge_visible(self.order_badges_visible)

@@ -382,6 +382,7 @@ class MainWindow(mainwindow_cls):
 
         self.bottomBar.originalSlider.valueChanged.connect(self.canvas.setOriginalTransparencyBySlider)
         self.bottomBar.editingLayerSlider.valueChanged.connect(self.canvas.setEditingLayerOpacityBySlider)
+        self.bottomBar.translationSlider.valueChanged.connect(self.canvas.set_draw_translation_opacity)
         self.canvas.toggle_layer_opacity.connect(self.bottomBar.toggle_layer_opacity)
         
         self.drawingPanel = DrawingPanel(self.canvas)
@@ -550,6 +551,7 @@ class MainWindow(mainwindow_cls):
     def setupConfig(self):
 
         self.bottomBar.originalSlider.setValue(int(pcfg.original_transparency * 100))
+        self.bottomBar.translationSlider.setValue(pcfg.draw_translation_opacity)
         self.bottomBar.trans_selector.selector.addItems(GET_VALID_TRANSLATORS())
         self.bottomBar.ocr_selector.selector.addItems(GET_VALID_OCR())
         self.bottomBar.textdet_selector.selector.addItems(GET_VALID_TEXTDETECTORS())
@@ -1759,8 +1761,13 @@ class MainWindow(mainwindow_cls):
             self.canvas.setPaintMode(False)
             self.rightComicTransStackPanel.setHidden(True)
         self.st_manager.setTextEditMode(False)
+        painting = self.bottomBar.paintChecker.isChecked()
+        self.bottomBar.translationSlider.setVisible(painting)
+        self.canvas.set_translation_preview(painting)
 
     def setTextEditMode(self):
+        self.bottomBar.translationSlider.hide()
+        self.canvas.set_translation_preview(False)
         if self.bottomBar.texteditChecker.isChecked():
             if self.rightComicTransStackPanel.isHidden():
                 self.rightComicTransStackPanel.show()
