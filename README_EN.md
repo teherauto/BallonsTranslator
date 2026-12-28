@@ -1,3 +1,5 @@
+> **Experimental fork / Kísérleti változat:** [English change guide](EXPERIMENTAL.md#english) · [Magyar változásjegyzék](EXPERIMENTAL.md#magyar) · [21 integrated PRs / 21 átvett PR](EXPERIMENTAL.md#pr)
+
 <p align="center">
   <img
     width="256"

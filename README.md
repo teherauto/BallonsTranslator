@@ -1,3 +1,21 @@
+# BallonsTranslator · experimental
+
+[English change guide](EXPERIMENTAL.md#english) · [Magyar változásjegyzék](EXPERIMENTAL.md#magyar) · [Full diff / Teljes összehasonlítás](https://github.com/teherauto/BallonsTranslator/compare/116e188f8bf262fabba8f2b3fc86e490c31f29f7...experimental)
+
+**English.** This fork builds on BallonsTranslator **v1.5.28**. Draw and reshape speech bubbles, link them to translated text, and export layered GIMP 3.2+ XCF files. The branch also integrates **21 community pull requests**. It is experimental: try it on a copy of your project first.
+
+**Magyar.** Ez a változat a BallonsTranslator **v1.5.28** kiadására épül. Szerkeszthető szövegbuborékokat rajzolhatsz, hozzájuk kapcsolhatod a fordítást, majd réteges GIMP 3.2+ XCF-fájlba mentheted az oldalakat. Az ág **21 közösségi PR** módosításait is tartalmazza. Kísérleti változat, ezért először a projekt másolatán próbáld ki.
+
+| English: what changed? | Magyar: mi változott? |
+| --- | --- |
+| **Speech bubbles:** ellipse, rectangle, thought and shout shapes, multiple tails, lightning tips, saved styles and text fitting. | **Szövegbuborékok:** ellipszis, téglalap, gondolat- és kiabálásbuborék, több farok, villámforma, menthető stílusok és szövegigazítás. |
+| **GIMP export:** one page or the whole project, with editable text, bubble paths, masks and improved font matching. | **GIMP-export:** egy oldal vagy a teljes projekt, szerkeszthető szöveggel, buborékútvonalakkal, maszkokkal és pontosabb betűtípus-felismeréssel. |
+| **Drawing:** translation opacity in paint mode, lasso and polygon selections, live mask painting and individual region editing. | **Rajzolás:** a fordítás átlátszósága rajzolás közben, lasszó, sokszög, élő maszkelőnézet és külön szerkeszthető területek. |
+| **Text:** accent clipping fix, word wrapping, duplicate and paste in place. The fork also includes per-character outlines and case conversion. | **Szöveg:** javított ékezetmegjelenítés, szóhatáros tördelés, másolati példány és beillesztés az eredeti helyre. A fork karakterenkénti körvonalat és kis- és nagybetűs átalakítást is kínál. |
+| **Workspace and processing:** side-by-side original, remembered panel widths, screentone preservation, detection and OCR fixes, clearer errors and localization updates. | **Felület és feldolgozás:** eredeti oldal a szerkesztett mellett, megjegyzett panelszélességek, raszterminta megőrzése, felismerési javítások, érthetőbb hibajelzések és frissített fordítások. |
+
+---
+
 <p align="center">
   <img
     width="256"
