@@ -191,6 +191,8 @@ history; text moves update the balloon in text history. Unlink and Delete
 preserve text. Duplicating either side does not copy the link. Verify paired
 history, persistence and text reflow in `tests/test_canvas_save_state.py`.
 
+For the one-way GIMP archive, see [XCF export](xcf_export.hu.md).
+
 Pen and raster shape edits belong to the drawing layer; inpaint and restoration belong
 to the page image and mask. Keep those targets separate and route commands through
 the canvas so undo and dirty-state accounting stay consistent. Shape fill must

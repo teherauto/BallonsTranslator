@@ -2555,7 +2555,114 @@ A kép szélét érintő területek nem tölthetők ki.</translation>
     </message>
 </context>
 <context>
+    <name>XcfExport</name>
+    <message>
+        <source>An image failed to save. Save the page again before exporting.</source>
+        <translation>Az egyik képet nem sikerült menteni. Exportálás előtt mentsd újra az oldalt.</translation>
+    </message>
+    <message>
+        <source>Original image</source>
+        <translation>Eredeti kép</translation>
+    </message>
+    <message>
+        <source>Retouching</source>
+        <translation>Retusálás</translation>
+    </message>
+    <message>
+        <source>Inpainted image</source>
+        <translation>Javított háttér</translation>
+    </message>
+    <message>
+        <source>Erasure masks</source>
+        <translation>Törlőmaszkok</translation>
+    </message>
+    <message>
+        <source>Original mask</source>
+        <translation>Eredeti törlőmaszk</translation>
+    </message>
+    <message>
+        <source>Drawings</source>
+        <translation>Rajzolt objektumok</translation>
+    </message>
+    <message>
+        <source>Changes outside the mask</source>
+        <translation>Maszkon kívüli módosítások</translation>
+    </message>
+    <message>
+        <source>Brush and shapes</source>
+        <translation>Ecsetvonások és alakzatok</translation>
+    </message>
+    <message>
+        <source>Drawing</source>
+        <translation>Rajz</translation>
+    </message>
+    <message>
+        <source>Eraser</source>
+        <translation>Radír</translation>
+    </message>
+    <message>
+        <source>Speech bubbles</source>
+        <translation>Szövegbuborékok</translation>
+    </message>
+    <message>
+        <source>Text reference (hidden)</source>
+        <translation>Szövegminta (rejtett)</translation>
+    </message>
+    <message>
+        <source>Original text appearance</source>
+        <translation>A fordítás eredeti megjelenése</translation>
+    </message>
+    <message>
+        <source>Translation</source>
+        <translation>Fordítás</translation>
+    </message>
+    <message>
+        <source>Bubble</source>
+        <translation>Buborék</translation>
+    </message>
+    <message>
+        <source>GIMP XCF export</source>
+        <translation>GIMP XCF-export</translation>
+    </message>
+    <message>
+        <source>Stop after this page</source>
+        <translation>Leállítás az oldal után</translation>
+    </message>
+    <message>
+        <source>Open a project first.</source>
+        <translation>Előbb nyiss meg egy projektet.</translation>
+    </message>
+    <message>
+        <source>Wait for processing to finish.</source>
+        <translation>Várd meg a feldolgozás végét.</translation>
+    </message>
+    <message>
+        <source>Select the GIMP 3.2+ executable</source>
+        <translation>Válaszd ki a GIMP 3.2 vagy újabb verziójának futtatható fájlját</translation>
+    </message>
+    <message>
+        <source>Choose a parent folder for XCF files</source>
+        <translation>Melyik mappába kerüljön az XCF almappa?</translation>
+    </message>
+    <message>
+        <source>Replace existing XCF file?</source>
+        <translation>Felülírod a meglévő XCF-fájlt?</translation>
+    </message>
+    <message>
+        <source>Substituted fonts:</source>
+        <translation>Helyettesített betűtípusok:</translation>
+    </message>
+</context>
+<context>
     <name>LeftBar</name>
+    <message>
+        <source>Export current page as GIMP XCF…</source>
+        <translation>Aktuális oldal exportálása GIMP XCF-be…</translation>
+    </message>
+    <message>
+        <source>Export all pages as GIMP XCF…</source>
+        <translation>Összes oldal exportálása GIMP XCF-be…</translation>
+    </message>
     <message>
         <source>Close Project</source>
         <translation>Projekt bezárása</translation>
@@ -2651,6 +2758,10 @@ A kép szélét érintő területek nem tölthetők ki.</translation>
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>GIMP XCF export failed.</source>
+        <translation>Nem sikerült a GIMP XCF-export.</translation>
+    </message>
     <message>
         <source>Close Project</source>
         <translation>Projekt bezárása</translation>

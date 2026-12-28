@@ -317,6 +317,8 @@ class MainWindow(mainwindow_cls):
         self.leftBar.save_proj.connect(self.manual_save)
         self.leftBar.close_proj.connect(self.closeProject)
         self.leftBar.export_doc.connect(self.on_export_doc)
+        self.leftBar.export_xcf.connect(partial(self.on_export_xcf, False))
+        self.leftBar.export_all_xcf.connect(partial(self.on_export_xcf, True))
         self.leftBar.import_doc.connect(self.on_import_doc)
         self.leftBar.export_src_txt.connect(lambda : self.on_export_txt(dump_target='source'))
         self.leftBar.export_trans_txt.connect(lambda : self.on_export_txt(dump_target='translation'))
@@ -2583,6 +2585,13 @@ class MainWindow(mainwindow_cls):
     def show_trans_text(self, show: bool):
         pcfg.show_trans_text = show
         self.textPanel.textEditList.setTransVisible(show)
+
+    def on_export_xcf(self, all_pages: bool, checked: bool = False) -> None:
+        from .xcf_export import export_xcf
+        try:
+            export_xcf(self, all_pages)
+        except Exception as error:
+            create_error_dialog(error, self.tr('GIMP XCF export failed.'))
 
     def on_export_doc(self):
         if self.canvas.text_change_unsaved():

@@ -140,6 +140,10 @@ class LeftBar(Widget):
 
         actionExportAsDoc = QAction(self.tr("Export as Doc"), self)
         self.export_doc = actionExportAsDoc.triggered
+        xcf = QAction(self.tr('Export current page as GIMP XCF…'), self)
+        xcf_all = QAction(self.tr('Export all pages as GIMP XCF…'), self)
+        self.export_xcf = xcf.triggered
+        self.export_all_xcf = xcf_all.triggered
         actionImportFromDoc = QAction(self.tr("Import from Doc"), self)
         self.import_doc = actionImportFromDoc.triggered
 
@@ -168,6 +172,8 @@ class LeftBar(Widget):
         openMenu.addActions([
             actionSaveProj,
             actionCloseProj,
+            xcf,
+            xcf_all,
             actionExportAsDoc,
             actionImportFromDoc,
             actionExportSrcTxt,
