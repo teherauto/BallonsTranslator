@@ -76,6 +76,7 @@ class BlobSelection:
         crop_rgb: np.ndarray,
         detector_mask: np.ndarray,
         coverage: float = 0.5,
+        *, boundary: Optional[np.ndarray] = None,
     ):
         """Build the label map and seed the selection from the detector.
 
@@ -88,6 +89,9 @@ class BlobSelection:
                 covers more than this fraction of it.
         """
         self.candidates = binarize_crop(crop_rgb, detector_mask)
+        if boundary is not None:
+            # Pixels outside a lasso must not connect two separate blobs.
+            self.candidates[boundary == 0] = 0
 
         n_labels, labels, stats, _cent = cv2.connectedComponentsWithStats(
             self.candidates, connectivity=4, ltype=cv2.CV_32S

@@ -2619,7 +2619,9 @@ class DrawingPanel(Widget):
         # editable selection is built for them.
         if use_mask and method in (canny_flood, connected_canny_flood):
             try:
-                self.blob_selection = BlobSelection(request['img'], self.inpaint_mask_array)
+                self.blob_selection = BlobSelection(
+                    request['img'], self.inpaint_mask_array, boundary=selection_mask,
+                )
             except Exception:
                 LOGGER.exception('failed to build blob selection')
                 self.blob_selection = None

@@ -133,7 +133,10 @@ class Slider(QSlider):
 
     def mousePressEvent(self, e: QMouseEvent):
         self._pressedPos = e.pos()
-        self.setValue(self._posToValue(e.pos()))
+        # A narrow groove may represent multiple values per pixel. Grabbing
+        # the thumb must not round the current value to a different one.
+        if not self.handle.geometry().contains(e.pos()):
+            self.setValue(self._posToValue(e.pos()))
         self.clicked.emit(self.value())
 
     def mouseMoveEvent(self, e: QMouseEvent):

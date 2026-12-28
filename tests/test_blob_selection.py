@@ -41,6 +41,17 @@ class BlobSelectionTest(unittest.TestCase):
             mask_for((10, 20), (slice(2, 8), slice(2, 6))) > 0,
         )
 
+    def test_lasso_excludes_bridge_between_two_blobs(self) -> None:
+        crop = two_letter_crop()
+        crop[4, 6:12] = 0
+        boundary = np.full(crop.shape[:2], 255, dtype=np.uint8)
+        boundary[:6, 8:10] = 0
+        detected = mask_for(crop.shape[:2], (slice(2, 8), slice(2, 6)))
+        selection = BlobSelection(crop, detected, boundary=boundary)
+        self.assertNotEqual(selection.label_at(3, 4), selection.label_at(13, 4))
+        self.assertTrue(selection.available_mask()[4, 13])
+        self.assertFalse(selection.to_mask()[4, 8])
+
     def test_available_mask_shows_only_unselected_blobs(self) -> None:
         available = self.sel.available_mask() > 0
         self.assertTrue(available[4, 13])

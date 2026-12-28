@@ -1042,6 +1042,14 @@
 <context>
     <name>DrawingPanel</name>
     <message>
+        <source>Marquee selects blobs with any pixel inside</source>
+        <translation>A kijelölőkeret minden érintett foltot kijelöl.</translation>
+    </message>
+    <message>
+        <source>Marquee selects blobs with the majority of pixels inside</source>
+        <translation>A kijelölőkeret csak a nagyrészt beleeső foltokat jelöli ki.</translation>
+    </message>
+    <message>
         <location filename="../../ballontranslator/ui/drawingpanel.py" line="353"/>
         <source>Mask Opacity</source>
         <translation>Maszk átlátszatlanság</translation>
@@ -1328,6 +1336,12 @@
 </context>
 <context>
     <name>FontFormatPanel</name>
+    <message>
+        <source>Wrap at word boundaries
+Check to keep words whole in this text block: lines break only between words, and a word wider than the box overflows instead of splitting. The text itself is never modified.</source>
+        <translation>Sortörés csak szóhatáron
+A szavak egyben maradnak ebben a szövegdobozban. A doboznál hosszabb szó túlnyúlik a kereten. Maga a szöveg nem változik.</translation>
+    </message>
     <message>
         <location filename="../../ballontranslator/ui/text_engine/formatting/panel.py" line="817"/>
         <source>Reload fonts</source>
@@ -3008,6 +3022,10 @@ A kép szélét érintő területek nem tölthetők ki.</translation>
 <context>
     <name>ModuleManager</name>
     <message>
+        <source>Run cancelled: required packages were not installed.</source>
+        <translation>A feldolgozás megszakadt, mert a szükséges csomagok nincsenek telepítve.</translation>
+    </message>
+    <message>
         <source>The drawing LLM profile is unavailable. Select a profile in the drawing panel.</source>
         <translation>A rajzoló LLM profil nem elérhető. Válassz profilt a Rajzoló panelon.</translation>
     </message>
@@ -3117,6 +3135,14 @@ A kép szélét érintő területek nem tölthetők ki.</translation>
 </context>
 <context>
     <name>ModuleParamDialog</name>
+    <message>
+        <source>Preserve Screentones (Experimental)</source>
+        <translation>Rasztermintázat megőrzése (kísérleti)</translation>
+    </message>
+    <message>
+        <source>Restore regular monochrome dots from nearby background after inpainting, while retaining shading and strong edges. Unsupported areas keep the normal result.</source>
+        <translation>A képkiegészítés után a környező háttér alapján visszaállítja a szabályos, egyszínű pontmintát, megőrizve az árnyalást és az éles kontúrokat. A többi területen az eredeti eredmény marad.</translation>
+    </message>
     <message>
         <location filename="../../ballontranslator/ui/_generated/module_param_dialog_i18n_catalog.py" line="8"/>
         <source>Inpaint using the selected image-capable LLM profile.</source>
@@ -4900,6 +4926,66 @@ Ezután indítsa újra a Photoshopot. A Fájlkezelő ezután megnyitja a forrás
 </context>
 <context>
     <name>RectPanel</name>
+    <message>
+        <source>Blob selection controls</source>
+        <translation>Foltok kijelölése</translation>
+    </message>
+    <message>
+        <source>Editing the detected blobs</source>
+        <translation>Az észlelt foltok szerkesztése</translation>
+    </message>
+    <message>
+        <source>While a rectangle preview is waiting to be inpainted, each detected blob is tinted by whether it is selected.</source>
+        <translation>A képkiegészítés előnézetén a foltok színe jelzi, hogy ki vannak-e jelölve.</translation>
+    </message>
+    <message>
+        <source>Purple: selected, and will be inpainted</source>
+        <translation>Lila: kijelölve, a program kitölti</translation>
+    </message>
+    <message>
+        <source>Cyan: detected but not selected</source>
+        <translation>Cián: észlelve, de nincs kijelölve</translation>
+    </message>
+    <message>
+        <source>Left click or drag</source>
+        <translation>Bal kattintás vagy húzás</translation>
+    </message>
+    <message>
+        <source>Add blobs</source>
+        <translation>Foltok hozzáadása</translation>
+    </message>
+    <message>
+        <source>Right click or drag</source>
+        <translation>Jobb kattintás vagy húzás</translation>
+    </message>
+    <message>
+        <source>Remove blobs</source>
+        <translation>Foltok eltávolítása</translation>
+    </message>
+    <message>
+        <source>Hold one mouse button, press the other</source>
+        <translation>Az egyik egérgomb nyomva tartása közben nyomja meg a másikat</translation>
+    </message>
+    <message>
+        <source>Stop dragging a box and paint freehand instead. The mouse button pressed first still decides add or remove</source>
+        <translation>Váltás keretes kijelölésről szabadkézi kijelölésre. Az elsőként lenyomott gomb határozza meg a hozzáadást vagy eltávolítást.</translation>
+    </message>
+    <message>
+        <source>Shift + click</source>
+        <translation>Shift + kattintás</translation>
+    </message>
+    <message>
+        <source>Paint freehand straight away, using only one mouse button</source>
+        <translation>Azonnali szabadkézi kijelölés egyetlen egérgombbal</translation>
+    </message>
+    <message>
+        <source>O key</source>
+        <translation>O billentyű</translation>
+    </message>
+    <message>
+        <source>Switch the box rule between catching any blob it touches and only blobs mostly inside it</source>
+        <translation>Váltás az összes érintett folt és a nagyrészt a kereten belül lévő foltok kijelölése között</translation>
+    </message>
     <message>
         <source>Enable Use mask to change the mask method and dilation.</source>
         <translation>A maszkmódszer és a tágítás módosításához engedélyezze a maszk használatát.</translation>

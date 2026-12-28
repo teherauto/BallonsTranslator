@@ -587,6 +587,14 @@ class ProgramConfig(Config):
         with open(cfg_path, 'r', encoding='utf8') as f:
             config_dict = json.loads(f.read())
 
+        drawing = config_dict.get('drawpanel')
+        if isinstance(drawing, dict):
+            if 'qwen_brush_margin' in drawing:
+                LOGGER.warning('Discard obsolete drawpanel.qwen_brush_margin setting.')
+                drawing.pop('qwen_brush_margin')
+            if 'qwen_padding' in drawing:
+                drawing['qwen_padding'] = _load_qwen_padding(drawing['qwen_padding'])
+
         font_backend = config_dict.get('font_backend', {})
         if not isinstance(font_backend, Mapping):
             LOGGER.warning('Discard invalid font_backend config: expected an object.')

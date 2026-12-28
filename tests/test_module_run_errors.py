@@ -21,7 +21,6 @@ from ballontranslator.utils.registry import ModuleSpec
 from ballontranslator.utils.textblock import TextBlock
 from ballontranslator.utils.text_processing import capitalize_sentences
 from ballontranslator.utils import shared
-from ballontranslator.utils.proj_imgtrans import ProjImgTrans
 from ballontranslator.utils.py_package_manager import MissingModuleRequirements
 from ballontranslator.modules.translators.trans_google import TransGoogle
 
