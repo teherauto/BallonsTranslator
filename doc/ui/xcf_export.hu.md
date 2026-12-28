@@ -20,6 +20,19 @@ sem a BallonsTranslator, sem külön GIMP-bővítmény nem kell.
    A betűkészleteket az XCF nem helyettesíti: a használt fontokat a licencüknek
    megfelelően külön is őrizd meg.
 
+## Eltérő betűtípusnevek
+
+Az exportáló a projektben látható név mellett a Qt által kiválasztott változat
+belső család-, stílus-, teljes és PostScript-nevét is keresi a GIMP-ben.
+A szóközök, kötőjelek és aláhúzások eltéréseit csak egyértelmű találatnál
+hagyja figyelmen kívül. Így például a `DejaVuSans-Bold` és a `DejaVu Sans Bold`
+ugyanazt a változatot jelölheti. A GIMP továbbra is a saját nevét mutatja.
+
+Ha a betűkészletet csak a BallonsTranslator látja, telepítsd a rendszerbe,
+vagy add hozzá a GIMP betűkészletmappáihoz, majd ismételd meg az exportot.
+Ha a pontos változat hiányzik, az exportáló másik változatot is választhat
+ugyanabból a családból. Ha a család sem azonosítható, a program jelzi a helyettesítést.
+
 ## Rétegek és szerkesztés
 
 - **Fordítás:** minden nem üres szövegdoboz külön GIMP-szövegréteg.

@@ -13,10 +13,12 @@ import traceback
 import numpy as np
 from PIL import Image
 from qtpy.QtCore import QRectF, QThread, Qt, QCoreApplication, QTimer
-from qtpy.QtGui import QImage, QPainter, QPainterPath
+from qtpy.QtGui import QFont, QImage, QPainter, QPainterPath, QRawFont
 from qtpy.QtWidgets import (QGraphicsScene, QFileDialog, QMessageBox, QDialog,
                             QProgressBar, QPushButton, QLabel, QVBoxLayout)
 
+from ballontranslator.utils.font_registry import _parse_name_table
+from ballontranslator.utils.fontformat import font_weight_from_qt
 from ballontranslator.utils.io_utils import imread
 from ballontranslator.utils.text_effects import SolidPaint, StrokeEffect
 from .misc import pixmap2ndarray
@@ -95,6 +97,54 @@ def rgb(values) -> str:
     return '#' + ''.join(f'{int(v):02x}' for v in values)
 
 
+def font_candidates(font, family, weight, italic):
+    """Prefer the actual face over generic English style suffixes."""
+    font = QFont(font)
+    font.setItalic(italic)
+    raw = QRawFont.fromFont(font)
+    families = [family, font.family()]
+    faces = []
+    if raw.isValid():
+        try:
+            table = raw.fontTable(b'name')
+        except TypeError:
+            table = raw.fontTable('name')
+        names = _parse_name_table(bytes(table))
+
+        def values(*ids):
+            return list(dict.fromkeys(n['value'] for n in names if n['name_id'] in ids))
+
+        # Don't export an unrelated Qt fallback when the requested font is absent.
+        aliases = [raw.familyName(), *values(1, 16, 4, 6)]
+        if any(f.casefold() == a.casefold() for f in families for a in aliases):
+            families.extend([raw.familyName(), *values(1, 16)])
+            if raw.styleName():
+                faces.extend(f'{f} {raw.styleName()}' for f in families)
+            for fid, sid in ((16, 17), (1, 2)):
+                faces.extend(f'{f} {s}' for f in values(fid) for s in values(sid))
+            faces.extend(values(4, 6))
+
+    styles = {100: ['Thin'], 200: ['ExtraLight', 'UltraLight'], 300: ['Light'],
+              400: ['Regular', 'Book', 'Normal', 'Roman'], 500: ['Medium'],
+              600: ['SemiBold', 'DemiBold'], 700: ['Bold'],
+              800: ['ExtraBold', 'UltraBold'], 900: ['Black', 'Heavy']}
+    weights = styles.get(weight, [])
+    if weight >= 600 and weight != 700:
+        weights = weights + ['Bold']
+    slants = ['Italic', 'Oblique'] if italic else []
+    suffixes = [f'{w} {s}' for w in weights for s in slants] + slants + weights
+    # A synthetic bold/italic face may be installed only in GIMP.
+    preferred = [f'{f} {s}' for s in suffixes for f in families]
+    if raw.isValid() and ((raw.style() != QFont.Style.StyleNormal) != italic
+                          or int(font_weight_from_qt(raw.weight())) != weight):
+        faces = preferred + faces
+    else:
+        faces.extend(preferred)
+    faces.extend(families)
+    faces.extend(f'{f} {s}' for s in styles[400] for f in families)
+    return list(dict.fromkeys(f.strip() for f in faces if f.strip()))
+
+
 def text_record(item: TextBlkItem, index: int) -> dict:
     fmt = item.blk.fontformat
     text = item.toPlainText()
@@ -116,8 +166,10 @@ def text_record(item: TextBlkItem, index: int) -> dict:
                     and effect.enabled and effect.width and isinstance(effect.paint, SolidPaint)), None)
     angle = f' [{item.rotation():g}°]' if item.rotation() else ''
     return dict(name=f'{index:03}{angle} · {" ".join(text.split())[:50]}', text=text,
-                font=fmt.font_family or 'Sans-serif', size=size, bold=int(fmt.font_weight) >= 600,
-                italic=bool(fmt.italic), color=rgb(fmt.frgb), opacity=float(fmt.text_effects.overall_opacity),
+                font=fmt.font_family or 'Sans-serif', size=size,
+                font_names=font_candidates(item.document().defaultFont(), fmt.font_family or 'Sans-serif',
+                                           int(fmt.font_weight), bool(fmt.italic)),
+                color=rgb(fmt.frgb), opacity=float(fmt.text_effects.overall_opacity),
                 align=int(fmt.alignment), valign=int(fmt.vertical_alignment), vertical=bool(fmt.vertical),
                 rect=list(map(float, item.absBoundingRect())),
                 tracking=float(fmt.letter_spacing - 1) * size * .5,

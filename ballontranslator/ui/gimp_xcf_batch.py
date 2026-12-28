@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import traceback
+import unicodedata
 
 import gi
 
@@ -61,20 +62,31 @@ def vector(image, parent, record):
     require(layer.refresh(), 'refresh')
 
 
+def font_key(name):
+    return ''.join(c for c in unicodedata.normalize('NFC', name.casefold())
+                   if not c.isspace() and c not in '-_')
+
+
+def font_index(resources):
+    exact, compact = {}, {}
+    for resource in resources:
+        name = resource.get_name().strip().casefold()
+        exact[name] = resource
+        key = font_key(name)
+        # Never guess between two different names that collapse to one key.
+        compact[key] = None if key in compact else resource
+    return exact, compact
+
+
 def text_layer(image, parent, record, fonts, warnings):
-    family = record['font'].strip()
-    styles = []
-    if record['bold'] and record['italic']:
-        styles.extend(['Bold Italic', 'Bold Oblique'])
-    if record['bold']:
-        styles.append('Bold')
-    if record['italic']:
-        styles.extend(['Italic', 'Oblique'])
-    styles.extend(['', 'Regular', 'Book', 'Normal', 'Roman'])
-    font = next((fonts[k] for style in styles
-                 if (k := (family + ' ' + style).strip().casefold()) in fonts), None)
+    exact, compact = fonts
+    font = None
+    for name in record['font_names']:
+        font = exact.get(name.casefold()) or compact.get(font_key(name))
+        if font is not None:
+            break
     if font is None:
-        warnings.add(family)
+        warnings.add(record['font'])
         font = Gimp.context_get_font()
     layer = Gimp.TextLayer.new(image, record['text'], font, record['size'], Gimp.Unit.pixel())
     insert(image, require(layer, 'text'), parent, record['name'])
@@ -152,7 +164,7 @@ def export(folder):
             ref = group(image, names['reference'], False)
             raster(image, folder, 'reference', ref, names['appearance'])
         translations = group(image, names['translations'])
-        fonts = {f.get_name().casefold(): f for f in Gimp.fonts_get_list('')}
+        fonts = font_index(Gimp.fonts_get_list(''))
         for record in data['texts']:
             text_layer(image, translations, record, fonts, warnings)
         image.undo_enable()

@@ -8,12 +8,12 @@ import unittest
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 from PIL import Image
-from qtpy.QtGui import QColor, QImage, QPainter
+from qtpy.QtGui import QColor, QFont, QImage, QPainter
 from qtpy.QtWidgets import QApplication, QWidget
 
 from ballontranslator.ui.image_edit import DrawingLayer
 from ballontranslator.ui.xcf_export import (
-    ExportProgress, PageWriter, batch_jobs, gimp_command, snapshot, stage_page,
+    ExportProgress, PageWriter, batch_jobs, font_candidates, gimp_command, snapshot, stage_page,
 )
 from ballontranslator.utils.fontformat import FontFormat
 from ballontranslator.utils.proj_imgtrans import ProjImgTrans
@@ -58,6 +58,12 @@ class XcfExportTests(unittest.TestCase):
         layer.addQImage(16, 250, mark, QPainter.CompositionMode.CompositionMode_SourceOver, 'mark')
         layer.addQImage(25, 250, mark, QPainter.CompositionMode.CompositionMode_DestinationOut, 'erase')
 
+    def test_unavailable_font_does_not_adopt_qt_fallback(self) -> None:
+        missing = 'BT Missing 4192'
+        names = font_candidates(QFont(missing), missing, 600, True)
+        self.assertEqual(names[0], missing + ' SemiBold Italic')
+        self.assertTrue(all(n.startswith(missing) for n in names))
+
     def test_stage_preserves_paths_text_and_current_edits(self) -> None:
         data = snapshot(self.project, self.page, self.host)
         stage_page(self.project, self.page, data, self.root)
@@ -89,10 +95,18 @@ class XcfExportTests(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get('BT_TEST_GIMP'), 'Set BT_TEST_GIMP=1 with GIMP 3.2+ installed')
     def test_reopen_and_edit_in_gimp(self) -> None:
+        self.project.pages[self.page][0].fontformat.font_weight = 200
+        names = snapshot(self.project, self.page, self.host)[0]['texts'][0]['font_names']
+        self.assertIn('DejaVuSans-ExtraLight', names)
+        self.project.pages['02.png'] = [TextBlock(
+            [5, 5, 80, 50], _bounding_rect=[5, 5, 75, 45], translation='Ő',
+            fontformat=FontFormat(font_family='DejaVuSans-Bold', font_size=16),
+        )]
         jobs = batch_jobs([self.page, '02.png'], self.root)
         dialog = ExportProgress(self.host, gimp_command(), jobs)
         dialog.exec_()
         self.assertFalse(dialog.error, dialog.error)
+        self.assertFalse(dialog.missing)
         self.assertEqual(dialog.progress.value(), 2)
         self.assertEqual(self.project.current_img, self.page)
         for _, output in jobs:
@@ -109,6 +123,7 @@ tx, ref, bubbles, drawings, masks, cleanup, orig = i.get_layers()
 assert not ref.get_visible() and not masks.get_visible()
 t = tx.get_children()[0]
 assert t.is_text_layer() and not t.is_rasterized()
+assert t.get_font().get_name() == 'DejaVu Sans ExtraLight', t.get_font().get_name()
 assert t.get_text() == os.environ['BT_TEXT']
 assert t.set_text('Updated') and t.get_text() == 'Updated'
 assert len(i.get_paths()) == 2
@@ -125,6 +140,7 @@ assert erase.get_mode() == G.LayerMode.ERASE
 assert mark.get_offsets()[1:] == (16,250) and mark.get_pixel(2,2).get_rgba()[0] > .99
 i.delete()
 j = load('BT_ALPHA')
+assert j.get_layers()[0].get_children()[0].get_font().get_name() == 'DejaVu Sans Bold'
 assert not j.get_layers()[-1].get_visible()
 assert abs(j.get_layers()[-2].get_children()[0].get_pixel(2,2).get_rgba()[3] - .5) < .01
 j.delete()
