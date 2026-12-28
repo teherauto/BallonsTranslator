@@ -127,6 +127,12 @@ class LeftBar(Widget):
         self.save_proj = actionSaveProj.triggered
         actionSaveProj.setShortcut(QKeySequence.StandardKey.Save)
 
+        # Enabled by the main window while a project is open.
+        self.closeProjectAction = actionCloseProj = QAction(self.tr("Close Project"), self)
+        actionCloseProj.setShortcuts(QKeySequence.StandardKey.Close)
+        actionCloseProj.setEnabled(False)
+        self.close_proj = actionCloseProj.triggered
+
         actionExportAsDoc = QAction(self.tr("Export as Doc"), self)
         self.export_doc = actionExportAsDoc.triggered
         actionImportFromDoc = QAction(self.tr("Import from Doc"), self)
@@ -156,6 +162,7 @@ class LeftBar(Widget):
         openMenu.addSeparator()
         openMenu.addActions([
             actionSaveProj,
+            actionCloseProj,
             actionExportAsDoc,
             actionImportFromDoc,
             actionExportSrcTxt,
@@ -290,6 +297,9 @@ class TitleBar(Widget):
     display_lang_changed = Signal(str)
     show_module = Signal(int, bool)
     original_side_changed = Signal(str)
+
+    # Shown while no project is open.
+    APP_TITLE = 'BallonTranslator'
 
     def __init__(self, parent, *args, **kwargs) -> None:
         super().__init__(parent, *args, **kwargs)
@@ -469,7 +479,7 @@ class TitleBar(Widget):
         else:
             self.iconLabel.setFixedWidth(LEFTBAR_WIDTH + 8)
 
-        self.titleLabel = QLabel('BallonTranslator')
+        self.titleLabel = QLabel(self.APP_TITLE)
         self.titleLabel.setObjectName('TitleLabel')
         self.titleLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
         
@@ -602,7 +612,9 @@ class TitleBar(Widget):
             self.page_name = page_name
         if save_state is not None:
             self.save_state = save_state
-        title = self.proj_name + ' - ' + self.page_name
+        # Empty parts are left out rather than joined by a lone ' - ', and
+        # with no project open the title is the app's, as at start.
+        title = ' - '.join(part for part in (self.proj_name, self.page_name) if part) or self.APP_TITLE
         if self.save_state != '':
             title += ' - '  + self.save_state
         self.titleLabel.setText(title)
