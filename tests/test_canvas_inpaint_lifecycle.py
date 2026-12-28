@@ -141,6 +141,7 @@ class CanvasInpaintLifecycleTests(unittest.TestCase):
         self.wait_until(lambda: len(self.completed) == 1)
         np.testing.assert_array_equal(self.completed[0][0]['selection_mask'], boundary)
 
+
     def test_cancelled_draw_result_does_not_finish_the_next_request(self) -> None:
         self.model.release.clear()
         self.manager.canvas_inpaint(self.request())

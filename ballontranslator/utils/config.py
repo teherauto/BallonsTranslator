@@ -275,6 +275,7 @@ class DrawPanelConfig(Config):
     qwen_padding: QwenPadding = field(default_factory=QwenPadding)
     inpainter_width: float = 30.
     inpainter_shape: int = 0
+    mask_region_mode: bool = False
     magicwand_tolerance: int = 32
     magicwand_range: int = 0
     magicwand_fill_mode: int = 0
@@ -314,6 +315,14 @@ class DrawPanelConfig(Config):
         if not isinstance(self.selection_shape, str) or self.selection_shape not in ('rectangle', 'lasso', 'polygon'):
             LOGGER.warning('Discard invalid drawpanel.selection_shape %r.', self.selection_shape)
             self.selection_shape = 'rectangle'
+
+        if self.inpainter_shape == 3:
+            LOGGER.warning('Migrate drawpanel Flood Fill to Circle Brush with Mask Region Mode.')
+            self.inpainter_shape = 0
+            self.mask_region_mode = True
+        if type(self.mask_region_mode) is not bool:
+            LOGGER.warning('Discard invalid drawpanel.mask_region_mode config.')
+            self.mask_region_mode = False
         if not isinstance(self.rectool_use_mask, bool):
             LOGGER.warning('Discard invalid drawpanel.rectool_use_mask config.')
             self.rectool_use_mask = True

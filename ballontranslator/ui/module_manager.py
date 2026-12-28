@@ -2504,6 +2504,7 @@ class ModuleManager(QObject):
                 profile.image_prompt = override
         if 'selection_mask' in inpaint_dict:
             self._pending_canvas_inpaint['selection_mask'] = inpaint_dict['selection_mask'].copy()
+
         mask = self.imgtrans_proj.mask_array
         rect = inpaint_dict.get('inpaint_rect')
         if mask is not None and rect is not None:
