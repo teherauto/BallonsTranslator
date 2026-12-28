@@ -964,13 +964,22 @@ class ShapeFillPanel(Widget):
             button.setEnabled(False)
             editor.selection_changed.connect(button.setEnabled)
             tools.addWidget(button, 4, col)
+        self.tailPicker = QComboBox(self.bubble_tools)
+        self.lightning = QCheckBox(self.tr('Lightning tail'), self.bubble_tools)
+        self.tailPicker.currentIndexChanged.connect(self.sync_lightning)
+        self.lightning.toggled.connect(self.on_lightning)
+        editor.selection_changed.connect(self.sync_tails)
+        editor.tail_selected.connect(self.tailPicker.setCurrentIndex)
+        self.sync_tails(False)
+        tools.addWidget(self.tailPicker, 5, 0)
+        tools.addWidget(self.lightning, 5, 1)
         self.autoText = QCheckBox(self.tr('Auto-create text box'))
         self.autoText.setChecked(pcfg.drawpanel.bubble_auto_text)
         self.autoText.toggled.connect(self.on_auto_text)
-        tools.addWidget(self.autoText, 5, 0, 1, 2)
+        tools.addWidget(self.autoText, 6, 0, 1, 2)
         hint = QLabel(self.tr('Drag to draw. Click a bubble to edit. Orange handles: tail and rotation. Right click to deselect.'))
         hint.setWordWrap(True)
-        tools.addWidget(hint, 6, 0, 1, 2)
+        tools.addWidget(hint, 7, 0, 1, 2)
         layout.addWidget(self.bubble_tools, 6, 0, 1, 2)
         self.bubble_tools.hide()
         layout.setVerticalSpacing(14)
@@ -981,6 +990,29 @@ class ShapeFillPanel(Widget):
 
     def on_auto_text(self, checked: bool) -> None:
         pcfg.drawpanel.bubble_auto_text = checked
+
+    def sync_tails(self, selected: bool) -> None:
+        b = self.editor.records[self.editor.index] if selected else None
+        count = 1 + len(b.tails) if b and b.tail else 0
+        with QSignalBlocker(self.tailPicker):
+            while self.tailPicker.count() > count:
+                self.tailPicker.removeItem(self.tailPicker.count() - 1)
+            while self.tailPicker.count() < count:
+                self.tailPicker.addItem(self.tr('Tail %1').replace('%1', str(self.tailPicker.count() + 1)))
+        self.tailPicker.setEnabled(count > 1)
+        self.lightning.setEnabled(count > 0)
+        self.sync_lightning(self.tailPicker.currentIndex())
+
+    def sync_lightning(self, index: int) -> None:
+        checked = False
+        if index >= 0 and self.editor.selected():
+            b = self.editor.records[self.editor.index]
+            checked = b.lightning if index == 0 else b.tails[index - 1][4]
+        with QSignalBlocker(self.lightning):
+            self.lightning.setChecked(checked)
+
+    def on_lightning(self, checked: bool) -> None:
+        self.editor.set_lightning(self.tailPicker.currentIndex(), checked)
 
     def sync_border_controls(self) -> None:
         enabled = self.borderChecker.isChecked()

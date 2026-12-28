@@ -6992,6 +6992,14 @@ Véglegesítés: Kattintson duplán, kattintson az első csúcsra vagy nyomja me
 <context>
     <name>ShapeFillPanel</name>
     <message>
+        <source>Lightning tail</source>
+        <translation>Villámfarok</translation>
+    </message>
+    <message>
+        <source>Tail %1</source>
+        <translation>%1. farok</translation>
+    </message>
+    <message>
         <source>Thought bubble</source>
         <translation>Gondolatbuborék</translation>
     </message>

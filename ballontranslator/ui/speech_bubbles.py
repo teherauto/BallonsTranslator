@@ -58,9 +58,9 @@ def transform_body(b: SpeechBubble, c: QPointF, w: float, h: float, angle: float
             offset += axis * (new - old)
         tip = c + rotate(offset, angle - b.angle)
     tails = []
-    for x, y, width, curve in b.tails:
+    for x, y, width, curve, lightning in b.tails:
         extra = transform_body(replace(b, tx=x, ty=y, tails=()), c, w, h, angle)
-        tails.append((extra.tx, extra.ty, width, curve))
+        tails.append((extra.tx, extra.ty, width, curve, lightning))
     return replace(body, tx=tip.x(), ty=tip.y(), tails=tuple(tails))
 
 
@@ -151,8 +151,9 @@ def geometry(b: SpeechBubble, scale: float = 1) -> tuple[QPainterPath, dict]:
     if not b.tail:
         return body, handles
     path = body
-    for i, (x, y, width, curve) in enumerate(((b.tx, b.ty, b.width, b.curve), *b.tails)):
-        tail, controls = tail_path(body, c, QPointF(x, y), width, curve, b)
+    primary = (b.tx, b.ty, b.width, b.curve, b.lightning)
+    for i, (x, y, width, curve, lightning) in enumerate((primary, *b.tails)):
+        tail, controls = tail_path(body, c, QPointF(x, y), width, curve, b, lightning)
         if not tail.isEmpty():
             path = path.united(tail)
         handles.update({f'{i}:{key}' if i else key: p for key, p in controls.items()})
@@ -160,7 +161,7 @@ def geometry(b: SpeechBubble, scale: float = 1) -> tuple[QPainterPath, dict]:
 
 
 def tail_path(body: QPainterPath, c: QPointF, tip: QPointF, width: float, curve: float,
-              b: SpeechBubble) -> tuple[QPainterPath, dict]:
+              b: SpeechBubble, lightning: bool) -> tuple[QPainterPath, dict]:
     handles = {'tip': tip}
     if body.contains(tip) or tip == c:
         return QPainterPath(), handles
@@ -179,6 +180,27 @@ def tail_path(body: QPainterPath, c: QPointF, tip: QPointF, width: float, curve:
     root = edge(0)
     bend = normal * (curve / 100 * hypot(tip.x() - root.x(), tip.y() - root.y()))
     handles['curve'] = (root + tip + bend) / 2
+    if lightning:
+        # Keep the two notches in the tail's local frame. The bend handle
+        # shifts the waist without moving the attachment or the pinned tip.
+        along = tip - root
+        length = max(.001, hypot(along.x(), along.y()))
+        across = normal * min(half, length * .43)
+        waist = handles['curve']
+        # Shear each segment toward its own endpoint; translating all four
+        # corners equally would collapse the point at high curvature.
+        step = min(.16, half / length)
+        upper, lower = (along + bend) * step, (along - bend) * step
+        bolt = QPainterPath(left)
+        bolt.lineTo(waist + upper * .52 - across * 1.32)
+        bolt.lineTo(waist + lower * .18 + across * .08)
+        bolt.lineTo(tip)
+        bolt.lineTo(waist - lower * .55 + across * 1.32)
+        bolt.lineTo(waist - upper * .20 - across * .08)
+        bolt.lineTo(right)
+        bolt.lineTo(c)
+        bolt.closeSubpath()
+        return bolt, handles
     if b.kind == 'speech_thought':
         dots = QPainterPath()
         distance = hypot(tip.x() - root.x(), tip.y() - root.y())
@@ -284,6 +306,7 @@ class BubbleEdit(QUndoCommand):
 
 class SpeechBubbleEditor(QObject):
     selection_changed = Signal(bool)
+    tail_selected = Signal(int)
 
     def __init__(self, canvas) -> None:
         super().__init__(canvas)
@@ -476,6 +499,17 @@ class SpeechBubbleEditor(QObject):
         records[self.index] = value
         self.commit(records, self.index)
 
+    def set_lightning(self, index: int, enabled: bool) -> None:
+        if not self.selected() or self.drag is not None:
+            return
+        b = self.records[self.index]
+        if index == 0:
+            self.change(replace(b, lightning=enabled))
+        elif 0 < index <= len(b.tails):
+            tails = list(b.tails)
+            tails[index - 1] = (*tails[index - 1][:4], enabled)
+            self.change(replace(b, tails=tuple(tails)))
+
     def action(self, action: str) -> bool:
         if not self.active() or not self.canvas.imgtrans_proj.img_valid or self.drag is not None:
             return False
@@ -532,7 +566,8 @@ class SpeechBubbleEditor(QObject):
             elif len(b.tails) < 15:
                 angle = 125 + len(b.tails) * 73
                 tip = center(b) + rotate(QPointF(.95 * b.w * cos(angle*pi/180), .95 * b.h * sin(angle*pi/180)), b.angle)
-                self.change(replace(b, tails=(*b.tails, (tip.x(), tip.y(), b.width, b.curve))))
+                self.change(replace(b, tails=(*b.tails, (tip.x(), tip.y(), b.width, b.curve, b.lightning))))
+                self.tail_selected.emit(len(b.tails) + 1)
         elif action == 'remove_tail':
             self.change(replace(b, tails=b.tails[:-1], tail=bool(b.tails)))
         elif action == 'edit':
@@ -557,6 +592,8 @@ class SpeechBubbleEditor(QObject):
         hits = [(p - v).manhattanLength() for v in self.handles.values()]
         if hits and min(hits) < 9 / self.canvas.scale_factor:
             op = list(self.handles)[hits.index(min(hits))]
+            if isinstance(op, str) and op != 'rotate':
+                self.tail_selected.emit(int(op.split(':')[0]) if ':' in op else 0)
         else:
             self.select(
                 next((i for i in reversed(range(len(self.items))) if self.items[i].path().contains(p)), -1)
@@ -599,8 +636,8 @@ class SpeechBubbleEditor(QObject):
             if isinstance(op, str) and ':' in op:
                 number, op = op.split(':')
                 extra = int(number) - 1
-                x, y, width, curve = b.tails[extra]
-                b = replace(b, tx=x, ty=y, width=width, curve=curve, tails=())
+                x, y, width, curve, lightning = b.tails[extra]
+                b = replace(b, tx=x, ty=y, width=width, curve=curve, lightning=lightning, tails=())
             c = center(b)
             tip = QPointF(b.tx, b.ty)
             if self.moving_text:
@@ -635,7 +672,7 @@ class SpeechBubbleEditor(QObject):
                 b = transform_body(b, c + shift, w, h, b.angle)
             if extra is not None:
                 tails = list(original.tails)
-                tails[extra] = (b.tx, b.ty, b.width, b.curve)
+                tails[extra] = (b.tx, b.ty, b.width, b.curve, b.lightning)
                 b = replace(original, tails=tuple(tails))
             self.items[self.index].hide()
         self.paint(self.preview, b)

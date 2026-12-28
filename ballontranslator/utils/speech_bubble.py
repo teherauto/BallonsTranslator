@@ -7,7 +7,7 @@ import re
 from .logger import logger as LOGGER
 
 BUBBLE_KINDS = ('speech_ellipse', 'speech_rect', 'speech_thought', 'speech_shout')
-STYLE_FIELDS = ('kind', 'fill', 'alpha', 'stroke', 'border', 'radius', 'width', 'curve', 'tail')
+STYLE_FIELDS = ('kind', 'fill', 'alpha', 'stroke', 'border', 'radius', 'width', 'curve', 'tail', 'lightning')
 
 
 @dataclass(frozen=True)
@@ -30,8 +30,9 @@ class SpeechBubble:
     stroke: str = '#000000'
     border: int = 3
     text_id: str = ''
-    # Additional page-space tips: x, y, width, bend. Pinning applies to all tips.
+    # Additional page-space tips: x, y, width, bend, lightning. V2 omitted the last flag.
     tails: tuple = ()
+    lightning: bool = False
 
     def __post_init__(self) -> None:
         if self.kind not in BUBBLE_KINDS:
@@ -40,12 +41,18 @@ class SpeechBubble:
             raise ValueError('invalid text link')
         if not isinstance(self.tails, (list, tuple)) or len(self.tails) > 15:
             raise ValueError('invalid tail list')
+        if type(self.lightning) is not bool:
+            raise ValueError('invalid lightning flag')
+        normalized = []
         for tip in self.tails:
-            if not isinstance(tip, (list, tuple)) or len(tip) != 4 or any(
-                type(v) not in (int, float) or not -1e7 <= v <= 1e7 for v in tip
+            if not isinstance(tip, (list, tuple)) or len(tip) not in (4, 5) or any(
+                type(v) not in (int, float) or not -1e7 <= v <= 1e7 for v in tip[:4]
             ) or not 1 <= tip[2] <= 10000 or abs(tip[3]) > 100:
                 raise ValueError('invalid extra tail')
-        object.__setattr__(self, 'tails', tuple(map(tuple, self.tails)))
+            if len(tip) == 5 and type(tip[4]) is not bool:
+                raise ValueError('invalid extra lightning flag')
+            normalized.append(tuple(tip) if len(tip) == 5 else (*tip, False))
+        object.__setattr__(self, 'tails', tuple(normalized))
         for value in (
             self.x,
             self.y,
@@ -82,6 +89,8 @@ def load_styles(data: object) -> dict:
         return result
     for name, style in data.items():
         try:
+            if isinstance(style, dict):
+                style = {'lightning': False, **style}
             if not isinstance(name, str) or not name.strip() or not isinstance(style, dict) or set(style) != set(STYLE_FIELDS):
                 raise ValueError('invalid style fields')
             SpeechBubble(x=0, y=0, w=10, h=10, tx=5, ty=20, **style)
@@ -110,7 +119,7 @@ def load_speech_bubbles(data: object) -> dict:
                 if record.keys() - known:
                     LOGGER.warning('Ignoring unknown speech bubble fields for %s', page)
                 values = {k: v for k, v in record.items() if k in known}
-                extras = {k: values.pop(k) for k in ('text_id', 'tails') if k in values}
+                extras = {k: values.pop(k) for k in ('text_id', 'tails', 'lightning') if k in values}
                 for key, value in extras.items():
                     try:
                         SpeechBubble(**values, **{key: value})

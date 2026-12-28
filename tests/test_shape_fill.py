@@ -157,6 +157,42 @@ class ShapeFillTests(unittest.TestCase):
         self.canvas.undo()
         self.assertEqual(editor.records[0].kind, 'speech_ellipse')
 
+    def test_lightning_tail_selection_history_and_legacy_records(self) -> None:
+        from ballontranslator.utils.speech_bubble import load_speech_bubbles
+        from qtpy.QtWidgets import QInputDialog
+        panel = self.panel.shapePanel
+        editor = self.canvas.balloons
+        panel.shapeCombobox.setCurrentIndex(2)
+        self.drag(QPointF(15, 15), QPointF(75, 55))
+        plain = self.rendered()
+        self.assertFalse(panel.lightning.isChecked())
+        panel.lightning.click()
+        self.assertTrue(editor.records[0].lightning)
+        self.assertFalse(np.array_equal(self.rendered(), plain))
+        self.canvas.undo()
+        np.testing.assert_array_equal(self.rendered(), plain)
+        self.canvas.redo()
+        self.assertTrue(panel.lightning.isChecked())
+        editor.action('add_tail')
+        self.assertEqual(panel.tailPicker.currentIndex(), 1)
+        panel.lightning.click()
+        self.assertFalse(editor.records[0].tails[0][4])
+        self.assertTrue(editor.records[0].lightning)
+        self.drag(editor.handles['tip'], QPointF(82, 91))
+        self.assertEqual(panel.tailPicker.currentIndex(), 0)
+        self.assertTrue(panel.lightning.isChecked())
+        self.drag(editor.handles['1:tip'], QPointF(9, 94))
+        self.assertFalse(panel.lightning.isChecked())
+        record = json.loads(json.dumps(asdict(editor.records[0])))
+        self.assertEqual(load_speech_bubbles({'p': [record]})['p'], editor.records)
+        del record['lightning']
+        record['tails'][0].pop()
+        old = load_speech_bubbles({'p': [record]})['p'][0]
+        self.assertFalse(old.lightning or old.tails[0][4])
+        with patch.object(QInputDialog, 'getText', return_value=('Bolt', True)):
+            editor.action('save_style')
+        self.assertTrue(pcfg.drawpanel.bubble_styles['Bolt']['lightning'])
+
     def test_balloon_numeric_tail_and_style(self) -> None:
         from qtpy.QtWidgets import QDialog, QSpinBox
         from ballontranslator.ui.speech_bubbles import center

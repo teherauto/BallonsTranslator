@@ -177,6 +177,9 @@ project round trips and export without guides in `tests/test_shape_fill.py`.
 Thought balloons use a scalloped edge and a trail of circles. Shouts use
 spikes. Add Tail appends another independently draggable tip, width and bend;
 Remove Last Tail removes them in reverse order. Pinning affects all tips.
+Pick a tail by number or drag one of its handles. Lightning Tail switches
+only that tail to an angular bolt, including on thought balloons. Older
+records without a lightning flag keep their original appearance.
 My Styles saves the shape, fill, border, corner radius and primary tail
 appearance in the user configuration, not the page, position or text link.
 
