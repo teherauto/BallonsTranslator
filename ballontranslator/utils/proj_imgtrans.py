@@ -167,6 +167,7 @@ class ProjImgTrans:
         self.directory: str = None
         self.pages: Dict[str, List[TextBlock]] = {}
         self.speech_bubbles = {}
+        self.mirrored_pages = set()
         self._pagename2idx = {}
         self._idx2pagename = {}
         self._image_info = {}
@@ -660,6 +661,8 @@ class ProjImgTrans:
             self.not_found_pages = {}
             page_dict = proj_dict['pages']
             self.speech_bubbles = load_speech_bubbles(proj_dict.get('speech_bubbles', {}))
+            mirrored = proj_dict.get('mirrored_pages')
+            self.mirrored_pages = {p for p in mirrored if isinstance(p, str)} if isinstance(mirrored, list) else set()
             not_found_pages = list(page_dict.keys())
             found_pages = find_all_imgs(img_dir=self.directory, abs_path=False, sort=True)
             for ii, imname in enumerate(found_pages):
@@ -1015,6 +1018,7 @@ class ProjImgTrans:
         imglist = find_all_imgs(self.directory, abs_path=False, sort=True)
         self.pages = {}
         self.speech_bubbles = {}
+        self.mirrored_pages = set()
         self._pagename2idx = {}
         self._idx2pagename = {}
         self._image_info = {}
@@ -1054,6 +1058,8 @@ class ProjImgTrans:
             'current_img': self.current_img,
             'image_info': image_info,
         }
+        if self.mirrored_pages:
+            project['mirrored_pages'] = sorted(self.mirrored_pages)
         if self.speech_bubbles:
             project['speech_bubbles'] = {
                 page: [vars(bubble).copy() for bubble in records]

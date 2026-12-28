@@ -1306,6 +1306,14 @@ class TextItemGeometryController:
             glyph_slant_angle, persistent_cache
         )
 
+    page_mirrored = False
+
+    def set_page_mirrored(self, enabled: bool) -> None:
+        if self.page_mirrored != enabled:
+            self.page_mirrored = enabled
+            self.install()
+            self.item.update()
+
     def install(
         self,
         compiled: CompiledTextTransform = None,
@@ -1321,6 +1329,10 @@ class TextItemGeometryController:
             transform_pivot=transform_pivot,
             rotation_pivot=rotation_pivot,
         )
+        # The view reflects the page. Undo that reflection around the frame
+        # centre after the text effects, keeping cursor hit testing in Qt.
+        if self.page_mirrored:
+            matrix = matrix * QTransform(-1, 0, 0, 1, 2 * self.logical_rect().center().x(), 0)
         if self.item.transform() == matrix:
             return False
         self.installing = True
@@ -1508,4 +1520,6 @@ class TextItemGeometryController:
             return False
         with self.update_transaction():
             item.setTransformOriginPoint(center)
+            if self.page_mirrored:
+                self.install()
         return True

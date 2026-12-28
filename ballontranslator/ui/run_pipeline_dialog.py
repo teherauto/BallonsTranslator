@@ -435,6 +435,12 @@ class RunPipelineDialog(QDialog):
         button_row = QHBoxLayout()
         button_row.setContentsMargins(0, 10, 0, 0)
         button_row.setSpacing(8)
+        self.mirror_mode = BottomBorderComboBox(surface)
+        self.mirror_mode.addItem(self.tr('Keep page orientation'), None)
+        self.mirror_mode.addItem(self.tr('Mirror pages (read left to right)'), True)
+        self.mirror_mode.addItem(self.tr('Use original orientation'), False)
+        self.mirror_mode.setAccessibleName(self.tr('Page orientation'))
+        button_row.addWidget(self.mirror_mode)
         button_row.addStretch()
 
         self.run_button = QPushButton(self.tr('Run'), surface)

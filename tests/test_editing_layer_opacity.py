@@ -84,6 +84,45 @@ class EditingLayerOpacityTests(unittest.TestCase):
         pcfg.original_transparency = self.old_original
         pcfg.mask_transparency = self.old_mask
 
+    def test_mirror_switch_moves_letters_without_reversing_them(self):
+        canvas = self.canvas
+        project = canvas.imgtrans_proj
+        project.current_img = '01.png'
+        project.inpainted_array[100:, :10] = 0
+        source = project.inpainted_array.copy()
+        switch = self.bar.mirrorSwitch
+        switch.clicked.connect(canvas.set_page_mirrored)
+        canvas.mirror_state_changed.connect(switch.sync)
+        canvas.sync_page_mirror()
+        self.text_item.setRect(QRectF(65, 5, 50, 45))
+        canvas.update_saved_undostep()
+        original = pixmap2ndarray(canvas.render_result_img())
+        switch.click()
+        self.assertTrue(canvas.projstate_unsaved)
+        self.assertTrue(canvas.gv.transform().m11() < 0)
+        mirrored = pixmap2ndarray(canvas.render_result_img())
+        self.assertLess(original[5:52, 65:115, 0].min(), 150)
+        np.testing.assert_array_equal(original[5:52, 65:115], mirrored[5:52, 5:55])
+        # Qt rounds translucent antialiased edges differently under reflection.
+        np.testing.assert_allclose(original[85:, ::-1], mirrored[85:], atol=1)
+        np.testing.assert_array_equal(original[100:, ::-1], mirrored[100:])
+        np.testing.assert_array_equal(source, project.inpainted_array)
+        self.assertEqual(project.to_dict()['mirrored_pages'], ['01.png'])
+        switch.click()
+        self.assertFalse(canvas.projstate_unsaved)
+        self.assertNotIn('mirrored_pages', project.to_dict())
+        np.testing.assert_array_equal(original, pixmap2ndarray(canvas.render_result_img()))
+        switch.click()
+        project.current_img = '02.png'
+        canvas.updateCanvas()
+        self.assertFalse(switch.isChecked())
+        project.current_img = '01.png'
+        canvas.updateCanvas()
+        self.assertTrue(switch.isChecked())
+        self.text_item.setRect(QRectF(10, 10, 90, 60))
+        self.assertAlmostEqual(self.text_item.transform().dx(),
+                               2 * self.text_item.logical_unpadded_rect().center().x())
+
     def test_paint_translation_preview_is_independent_and_read_only(self) -> None:
         with patch.object(pcfg, 'draw_translation_opacity', 0):
             self.panel.shapePanel.shapeCombobox.setCurrentIndex(2)

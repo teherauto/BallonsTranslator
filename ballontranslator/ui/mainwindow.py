@@ -385,6 +385,8 @@ class MainWindow(mainwindow_cls):
         self.bottomBar.originalSlider.valueChanged.connect(self.canvas.setOriginalTransparencyBySlider)
         self.bottomBar.editingLayerSlider.valueChanged.connect(self.canvas.setEditingLayerOpacityBySlider)
         self.bottomBar.translationSlider.valueChanged.connect(self.canvas.set_draw_translation_opacity)
+        self.bottomBar.mirrorSwitch.clicked.connect(self.canvas.set_page_mirrored)
+        self.canvas.mirror_state_changed.connect(self.bottomBar.mirrorSwitch.sync)
         self.canvas.toggle_layer_opacity.connect(self.bottomBar.toggle_layer_opacity)
         
         self.drawingPanel = DrawingPanel(self.canvas)
@@ -2383,20 +2385,23 @@ class MainWindow(mainwindow_cls):
         )
         try:
             result = dialog.exec_()
+            mode = getattr(dialog, 'mirror_mode', None)
+            mirror = mode.currentData() if mode is not None else None
+            options = {} if mirror is None else {'mirror_pages': mirror}
             if result == RunPipelineDialog.CONTINUE:
                 self._run_imgtrans_wo_textstyle_update = False
-                self.on_run_imgtrans(continue_mode=True)
+                self.on_run_imgtrans(continue_mode=True, **options)
                 return
             if result == RunPipelineDialog.RENDER:
                 self._run_imgtrans_wo_textstyle_update = (
                     dialog.render_without_text_style_update.isChecked()
                 )
-                self.on_run_imgtrans(render_only=True)
+                self.on_run_imgtrans(render_only=True, **options)
                 return
             if result != RunPipelineDialog.RUN:
                 return
             self._run_imgtrans_wo_textstyle_update = False
-            self.on_run_imgtrans(pages_to_process=dialog.selected_pages())
+            self.on_run_imgtrans(pages_to_process=dialog.selected_pages(), **options)
         finally:
             dialog.deleteLater()
 
@@ -2441,6 +2446,7 @@ class MainWindow(mainwindow_cls):
         continue_mode: bool = False,
         render_only: bool = False,
         pages_to_process: Optional[List[str]] = None,
+        mirror_pages: Optional[bool] = None,
     ) -> None:
         self.backup_blkstyles.clear()
         self._render_only = render_only
@@ -2524,6 +2530,16 @@ class MainWindow(mainwindow_cls):
                     if enable_translate or (all_disabled and not self._run_imgtrans_wo_textstyle_update) or enable_ocr:
                         textblk.rich_text = ''
                     textblk.vertical = textblk.src_is_vertical
+
+        if mirror_pages is not None:
+            mirrored = self.imgtrans_proj.mirrored_pages
+            if mirror_pages:
+                mirrored.update(requested_pages)
+            else:
+                mirrored.difference_update(requested_pages)
+            self.canvas.sync_page_mirror()
+            # The ordinary page completion hook saves the project. Never
+            # persist cleared detection blocks before the pipeline runs.
 
         self.module_manager.runImgtransPipeline(
             pipeline_pages,

@@ -181,6 +181,7 @@ def snapshot(project, page: str, canvas) -> tuple:
     """Do not switch pages, save the project or use preview opacities."""
     scene = QGraphicsScene()
     scene.imgtrans_proj = project
+    mirrored = page in project.mirrored_pages
     records = []
     for index, block in enumerate(project.pages[page], 1):
         if not (block.translation or block.rich_text):
@@ -204,6 +205,14 @@ def snapshot(project, page: str, canvas) -> tuple:
         with Image.open(Path(project.directory) / page) as source:
             w, h = source.size
     reference = None
+    if mirrored:
+        for record in records:
+            x, _, width, _ = record['rect']
+            record['rect'][0] = w - x - width
+        for item in scene.items():
+            if isinstance(item, TextBlkItem):
+                box = item.absBoundingRect(qrect=True)
+                item.moveBy(w - 2 * box.center().x(), 0)
     if records:
         reference = QImage(w, h, QImage.Format.Format_ARGB32_Premultiplied)
         if reference.isNull():
@@ -227,7 +236,12 @@ def snapshot(project, page: str, canvas) -> tuple:
              fill=b.fill, stroke=b.stroke, alpha=b.alpha, border=b.border)
         for index, b in enumerate(project.speech_bubbles.get(page, []), 1)
     ]
-    return dict(width=w, height=h, texts=records, bubbles=bubbles, names=layer_names()), reference, paint
+    if mirrored:
+        for bubble in bubbles:
+            for stroke in bubble['strokes']:
+                stroke[::2] = [w - x for x in stroke[::2]]
+    return dict(width=w, height=h, mirrored=mirrored, texts=records, bubbles=bubbles,
+                names=layer_names()), reference, paint
 
 
 def stage_page(project, page: str, snapshot_data: tuple, folder: Path) -> None:
@@ -245,6 +259,8 @@ def stage_page(project, page: str, snapshot_data: tuple, folder: Path) -> None:
     size = data['width'], data['height']
     if mask is None:
         mask = np.zeros(original.shape[:2], dtype=np.uint8)
+    if data['mirrored']:
+        original, clean, mask = (np.flip(array, axis=1) for array in (original, clean, mask))
     mask_image = Image.fromarray(mask).convert('L')
     if mask_image.size != size:
         mask_image = mask_image.resize(size, Image.Resampling.NEAREST)
@@ -267,6 +283,9 @@ def stage_page(project, page: str, snapshot_data: tuple, folder: Path) -> None:
         if image.isNull():
             continue
         pixels = pixmap2ndarray(image)
+        if data['mirrored']:
+            pixels = pixels[:, ::-1]
+            pos = [size[0] - pos[0] - image.width(), pos[1]]
         key = f'mark-{i}.raw'
         (folder / key).write_bytes(pixels.tobytes())
         data['marks'].append(dict(file=key, pos=pos, w=image.width(), h=image.height(), erase=erase))

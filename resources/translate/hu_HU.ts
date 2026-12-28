@@ -216,6 +216,14 @@
 <context>
     <name>BottomBar</name>
     <message>
+        <source>Mirror</source>
+        <translation>Tükrözés</translation>
+    </message>
+    <message>
+        <source>Flip this page left to right without reversing translated letters.</source>
+        <translation>Az oldal vízszintes tükrözése a lefordított betűk megfordítása nélkül.</translation>
+    </message>
+    <message>
         <source>Translation opacity</source>
         <translation>Fordítás</translation>
     </message>
@@ -5296,6 +5304,22 @@ Véglegesítés: Kattintson duplán, kattintson az első csúcsra vagy nyomja me
 </context>
 <context>
     <name>RunPipelineDialog</name>
+    <message>
+        <source>Keep page orientation</source>
+        <translation>Oldalbeállítások megtartása</translation>
+    </message>
+    <message>
+        <source>Mirror pages (read left to right)</source>
+        <translation>Tükrözés (balról jobbra olvasás)</translation>
+    </message>
+    <message>
+        <source>Use original orientation</source>
+        <translation>Eredeti tájolás visszaállítása</translation>
+    </message>
+    <message>
+        <source>Page orientation</source>
+        <translation>Oldal tájolása</translation>
+    </message>
     <message>
         <location filename="../../ballontranslator/ui/run_pipeline_dialog.py" line="333"/>
         <location filename="../../ballontranslator/ui/run_pipeline_dialog.py" line="360"/>

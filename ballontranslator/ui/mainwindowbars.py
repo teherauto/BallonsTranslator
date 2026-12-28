@@ -26,6 +26,8 @@ from qtpy.QtGui import (
     QKeySequence,
     QKeyEvent,
     QMouseEvent,
+    QPainter,
+    QPalette,
 )
 
 from .custom_widget import Widget, PaintQSlider
@@ -647,6 +649,39 @@ class TitleBar(Widget):
 
 
 
+class MirrorSwitch(QCheckBox):
+    """Keep native checkbox keyboard and accessibility behaviour."""
+
+    def sizeHint(self):
+        return QSize(44 + self.fontMetrics().horizontalAdvance(self.text()), 24)
+
+    def hitButton(self, pos):
+        return self.rect().contains(pos)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        palette = self.palette()
+        role = QPalette.ColorRole
+        if not self.isEnabled():
+            painter.setOpacity(.5)
+        top = (self.height() - 16) // 2
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(palette.color(role.Highlight if self.isChecked() else role.Mid))
+        painter.drawRoundedRect(3, top, 30, 16, 8, 8)
+        painter.setBrush(Qt.GlobalColor.white)
+        painter.drawEllipse(19 if self.isChecked() else 5, top + 2, 12, 12)
+        painter.setPen(palette.color(role.WindowText))
+        painter.drawText(self.rect().adjusted(39, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, self.text())
+        if self.hasFocus():
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(1, top - 2, 34, 20, 10, 10)
+
+    def sync(self, checked, available):
+        self.setEnabled(available)
+        self.setChecked(checked)
+
+
 class BottomBar(Widget):
     
     textedit_checkchanged = Signal()
@@ -710,6 +745,10 @@ class BottomBar(Widget):
         # self.hlayout.addWidget(self.transTranspageBtn)
         # self.hlayout.addWidget(self.inpainterStatBtn)
         self.hlayout.addSpacerItem(QSpacerItem(0, 0, QSizePolicy.Expanding, QSizePolicy.Minimum))
+        self.mirrorSwitch = MirrorSwitch(self.tr('Mirror'), self)
+        self.mirrorSwitch.setToolTip(self.tr('Flip this page left to right without reversing translated letters.'))
+        self.mirrorSwitch.setEnabled(False)
+        self.hlayout.addWidget(self.mirrorSwitch)
         self.hlayout.addWidget(self.translationSlider)
         self.hlayout.addWidget(self.editingLayerSlider)
         self.hlayout.addWidget(self.originalSlider)

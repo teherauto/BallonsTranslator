@@ -8,6 +8,7 @@
 
 | English: what changed? | Magyar: mi változott? |
 | --- | --- |
+| **Left-to-right manga:** mirror the artwork and move text boxes to the opposite side without flipping letters. Choose it when running the translation or use the bottom switch per page. | **Manga balról jobbra:** a rajz tükröződik, a szövegdobozok átkerülnek a túloldalra, a betűk olvashatók maradnak. Fordításkor vagy oldalanként az alsó kapcsolóval állítható. |
 | **Speech bubbles:** ellipse, rectangle, thought and shout shapes, multiple tails, lightning tips, saved styles and text fitting. | **Szövegbuborékok:** ellipszis, téglalap, gondolat- és kiabálásbuborék, több farok, villámforma, menthető stílusok és szövegigazítás. |
 | **GIMP export:** one page or the whole project, with editable text, bubble paths, masks and improved font matching. | **GIMP-export:** egy oldal vagy a teljes projekt, szerkeszthető szöveggel, buborékútvonalakkal, maszkokkal és pontosabb betűtípus-felismeréssel. |
 | **Drawing:** translation opacity in paint mode, lasso and polygon selections, live mask painting and individual region editing. | **Rajzolás:** a fordítás átlátszósága rajzolás közben, lasszó, sokszög, élő maszkelőnézet és külön szerkeszthető területek. |

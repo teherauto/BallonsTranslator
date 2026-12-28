@@ -101,7 +101,11 @@ class OriginalPageView(QGraphicsView):
         view = self.canvas.gv
         self._syncing = True
         try:
-            self.horizontalScrollBar().setValue(view.horizontalScrollBar().value())
+            editor = view.horizontalScrollBar()
+            x = editor.value()
+            if self.canvas.page_mirrored:
+                x = editor.maximum() - x
+            self.horizontalScrollBar().setValue(x)
             self.verticalScrollBar().setValue(view.verticalScrollBar().value())
         finally:
             self._syncing = False
@@ -113,7 +117,9 @@ class OriginalPageView(QGraphicsView):
         view = self.canvas.gv
         self._syncing = True
         try:
-            view.horizontalScrollBar().setValue(self.horizontalScrollBar().value())
+            editor = view.horizontalScrollBar()
+            x = self.horizontalScrollBar().value()
+            editor.setValue(editor.maximum() - x if self.canvas.page_mirrored else x)
             view.verticalScrollBar().setValue(self.verticalScrollBar().value())
         finally:
             self._syncing = False

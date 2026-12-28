@@ -58,6 +58,28 @@ class XcfExportTests(unittest.TestCase):
         layer.addQImage(16, 250, mark, QPainter.CompositionMode.CompositionMode_SourceOver, 'mark')
         layer.addQImage(25, 250, mark, QPainter.CompositionMode.CompositionMode_DestinationOut, 'erase')
 
+    def test_mirrored_project_reload_and_layer_coordinates(self):
+        p = self.project
+        p.mirrored_pages.add(self.page)
+        p.save()
+        self.assertEqual(ProjImgTrans(str(self.root)).mirrored_pages, {self.page})
+        data = snapshot(p, self.page, self.host)
+        stage_page(p, self.page, data, self.root)
+        page = data[0]
+        self.assertEqual(page['marks'][0]['pos'], [460, 250])
+        with Image.open(self.root / 'mask.png') as mask:
+            self.assertEqual(mask.getpixel((489, 10)), 255)
+            self.assertEqual(mask.getpixel((10, 10)), 0)
+        p.mirrored_pages.clear()
+        normal = snapshot(p, self.page, self.host)[0]
+        x, y, w, h = normal['texts'][0]['rect']
+        self.assertEqual(page['texts'][0]['rect'], [500-x-w, y, w, h])
+        self.assertEqual(page['texts'][0]['text'], normal['texts'][0]['text'])
+        for a, b in zip(normal['bubbles'], page['bubbles']):
+            for path, flipped in zip(a['strokes'], b['strokes']):
+                self.assertEqual(flipped[::2], [500-x for x in path[::2]])
+                self.assertEqual(flipped[1::2], path[1::2])
+
     def test_unavailable_font_does_not_adopt_qt_fallback(self) -> None:
         missing = 'BT Missing 4192'
         names = font_candidates(QFont(missing), missing, 600, True)

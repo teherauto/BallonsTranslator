@@ -6,6 +6,12 @@
 
 **Baseline:** [upstream v1.5.28](https://github.com/dmMaze/BallonsTranslator/commit/116e188f8bf262fabba8f2b3fc86e490c31f29f7). The fork's [dev snapshot](https://github.com/teherauto/BallonsTranslator/compare/116e188f8bf262fabba8f2b3fc86e490c31f29f7...e71e0af882cf1db84e9f9fcfd13e9fb74f8f4b19) already included optional per-character Stroke outlines, including distorted glyph layouts, and uppercase, lowercase and sentence case buttons. The [experimental changes](https://github.com/teherauto/BallonsTranslator/compare/e71e0af882cf1db84e9f9fcfd13e9fb74f8f4b19...experimental) add the features below and the [21 community contributions](#pr).
 
+### Read manga left to right
+
+Press **F5** and choose **Mirror pages (read left to right)**. A fresh run applies to the selected range, Continue to unfinished pages, and Render to the entire project. The default keeps each page's current setting. Select **Use original orientation** to reset the processed pages.
+
+The **Mirror** switch beside the bottom sliders toggles just the current page. Save to retain the setting. Artwork, masks, drawings and bubbles flip horizontally. A translation in the upper right moves to the upper left without reversing the letters. The result image and XCF follow this setting. Source files, OCR input and page order stay unchanged. Lettering baked into the artwork flips with the picture.
+
 ### Draw and edit speech bubbles
 
 - **Shape Fill:** choose an ellipse, rectangle, thought or shout bubble. Drag to create it, then move or resize it later. The project stores the editable geometry for each page.
@@ -28,6 +34,12 @@ At zero glyph slant, horizontal text now accounts for ink extending beyond the u
 ## Magyar
 
 **Kiindulópont:** az [eredeti v1.5.28 kiadás](https://github.com/dmMaze/BallonsTranslator/commit/116e188f8bf262fabba8f2b3fc86e490c31f29f7). A fork [dev ágán](https://github.com/teherauto/BallonsTranslator/compare/116e188f8bf262fabba8f2b3fc86e490c31f29f7...e71e0af882cf1db84e9f9fcfd13e9fb74f8f4b19) már elérhető volt a karakterenkénti körvonal torzított betűknél is, valamint a nagybetűs, kisbetűs és mondatkezdő nagybetűs átalakítás. Az [experimental ág](https://github.com/teherauto/BallonsTranslator/compare/e71e0af882cf1db84e9f9fcfd13e9fb74f8f4b19...experimental) ezen felül az alábbi fejlesztéseket és [21 közösségi PR](#pr) módosításait tartalmazza.
+
+### Manga olvasása balról jobbra
+
+Az **F5** ablakában válaszd a **Tükrözés (balról jobbra olvasás)** lehetőséget. Új futtatásnál a kijelölt oldaltartományra, folytatásnál a befejezetlen oldalakra, rendereléskor a teljes projektre vonatkozik. Alapból megmarad az egyes oldalak beállítása. Az **Eredeti tájolás visszaállítása** kikapcsolja a tükrözést a feldolgozott oldalakon.
+
+Az alsó csúszkák melletti **Tükrözés** kapcsoló csak az aktuális oldalra hat. A beállítást a projekt mentése őrzi meg. A rajz, a maszkok, a rajzolt alakzatok és a buborékok vízszintesen tükröződnek. A jobb felső fordítás bal felülre kerül, de a betűk nem fordulnak meg. A mentett eredménykép és az XCF is ezt követi. A forrásfájlok, az OCR bemenete és az oldalsorrend nem változik. A képbe rajzolt feliratok a rajzzal együtt tükröződnek.
 
 ### Szövegbuborékok rajzolása és szerkesztése
 

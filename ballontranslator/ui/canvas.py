@@ -223,6 +223,9 @@ class Canvas(QGraphicsScene):
     blob_selection_release = Signal(QPointF, int)
     blob_rule_toggled = Signal()
     image_layers_updated = Signal()
+    mirror_state_changed = Signal(bool, bool)
+    page_mirrored = False
+    saved_mirror = False
     canvas_undostack_changed = Signal()
     
     imgtrans_proj: ProjImgTrans = None
@@ -672,7 +675,12 @@ class Canvas(QGraphicsScene):
                 self.imgtrans_proj.inpainted_array, return_qimg=True
             )
             canvas_sz = self.img_window_size()
+            if self.page_mirrored:
+                result = result.mirrored(True, False)
             painter = QPainter(result)
+            if self.page_mirrored:
+                painter.translate(canvas_sz.width(), 0)
+                painter.scale(-1, 1)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             rect = QRectF(0, 0, canvas_sz.width(), canvas_sz.height())
             # Explicit source/target rectangles avoid the blurred #320 path.
@@ -920,6 +928,8 @@ class Canvas(QGraphicsScene):
             sel_blkitems = self.selected_text_items()
             if len(sel_blkitems) > 0:
                 direction = ARROWKEY2DIRECTION[key]
+                if self.page_mirrored:
+                    direction = QPointF(-direction.x(), direction.y())
                 cmd = MoveByKeyCommand(sel_blkitems, direction)
                 self.push_undo_command(cmd)
                 event.setAccepted(True)
@@ -1242,6 +1252,7 @@ class Canvas(QGraphicsScene):
     def attach_text_item(self, item: TextBlkItem) -> None:
         """Attach a text item and its badge to their canvas-owned layers."""
         item.setParentItem(self.textLayer)
+        item.geometry_controller.set_page_mirrored(self.page_mirrored)
         item.set_ui_guide_suppressed(self.translation_preview)
         item.effect_renderer.project_assets_changed()
         item.set_order_badge_layer(self.orderBadgeLayer)
@@ -1883,6 +1894,30 @@ class Canvas(QGraphicsScene):
                 self.gv.viewportTransform(),
             )
 
+    def set_page_mirrored(self, enabled: bool) -> None:
+        project = self.imgtrans_proj
+        if not project.current_img or not project.img_valid:
+            return
+        if enabled:
+            project.mirrored_pages.add(project.current_img)
+        else:
+            project.mirrored_pages.discard(project.current_img)
+        self.sync_page_mirror()
+        self._update_history_save_state()
+
+    def sync_page_mirror(self) -> None:
+        project = self.imgtrans_proj
+        page = getattr(project, 'current_img', None)
+        enabled = page in getattr(project, 'mirrored_pages', ())
+        if enabled != self.page_mirrored:
+            self.page_mirrored = enabled
+            self.gv.scale(-1, 1)
+            for item in self.textLayer.childItems():
+                if isinstance(item, TextBlkItem):
+                    item.geometry_controller.set_page_mirrored(enabled)
+            self.refresh_text_shape_control()
+        self.mirror_state_changed.emit(enabled, bool(page and project.img_valid))
+
     def updateCanvas(self) -> None:
         self.reset_brush_line()
         self.alpha_mask_edit_session.deactivate()
@@ -1898,6 +1933,8 @@ class Canvas(QGraphicsScene):
         self.search_widget.reInitialize()
 
         self.clearSelection()
+        self.sync_page_mirror()
+        self.saved_mirror = self.page_mirrored
         self.setProjSaveState(False)
         self.updateLayers()
         self.balloons.refresh()
@@ -2270,6 +2307,7 @@ class Canvas(QGraphicsScene):
             self.draw_undo_stack.resetClean()
 
     def update_saved_undostep(self) -> None:
+        self.saved_mirror = self.page_mirrored
         # QUndoStack invalidates this marker when an undo branch is replaced.
         # Equal command counts alone do not identify the saved document.
         self.draw_undo_stack.setClean()
@@ -2277,7 +2315,8 @@ class Canvas(QGraphicsScene):
         self.balloons.text_touched = False
 
     def text_change_unsaved(self) -> bool:
-        return not self.text_undo_stack.isClean() or (self.balloons.text_touched and self.draw_change_unsaved())
+        return (self.saved_mirror != self.page_mirrored or not self.text_undo_stack.isClean()
+                or (self.balloons.text_touched and self.draw_change_unsaved()))
 
     def draw_change_unsaved(self) -> bool:
         return not self.draw_undo_stack.isClean()

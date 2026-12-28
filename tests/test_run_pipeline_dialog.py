@@ -1367,7 +1367,16 @@ class RunPipelineDialogTests(unittest.TestCase):
             ),
         )
 
-        MainWindow.on_run_imgtrans(owner, pages_to_process=['002.png'])
+        dialog = RunPipelineDialog()
+        self.assertIsNone(dialog.mirror_mode.currentData())
+        dialog.mirror_mode.setCurrentIndex(1)
+        owner.canvas = SimpleNamespace(sync_page_mirror=Mock())
+        MainWindow.on_run_imgtrans(owner, pages_to_process=['002.png'],
+                                   mirror_pages=dialog.mirror_mode.currentData())
+        self.assertEqual(project.mirrored_pages, {'002.png'})
+        dialog.mirror_mode.setCurrentIndex(2)
+        self.assertIs(dialog.mirror_mode.currentData(), False)
+        dialog.close()
 
         self.assertEqual(
             {page: info['finish_code'] for page, info in project._image_info.items()},
@@ -1389,6 +1398,7 @@ class RunPipelineDialogTests(unittest.TestCase):
         calls.clear()
 
         MainWindow.on_run_imgtrans(owner, pages_to_process=['002.png'])
+        self.assertEqual(project.mirrored_pages, {'002.png'})
 
         self.assertEqual(
             project._image_info['002.png']['finish_code'],
