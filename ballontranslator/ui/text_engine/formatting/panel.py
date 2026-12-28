@@ -91,6 +91,8 @@ from .commands import (
 
 from .spacing_drag import SpacingDragSession
 from .letter_case import LetterCaseBtnGroup, apply_letter_case
+from .word_wrap import PARAM_NAME as WORD_WRAP_PARAM
+from .word_wrap import create_word_wrap_checker
 from ... import shared_widget as SW
 
 class LineEdit(QLineEdit):
@@ -1069,6 +1071,7 @@ class FontFormatPanel(Widget):
         self.letterCaseBtnGroup.case_requested.connect(
             lambda mode: apply_letter_case(self, mode)
         )
+        self.wordWrapChecker = create_word_wrap_checker(self)
 
         self.verticalChecker = QFontChecker(self)
         self.verticalChecker.setObjectName("FontVerticalChecker")
@@ -1212,6 +1215,7 @@ class FontFormatPanel(Widget):
         vertical_layout.addWidget(self.verticalChecker)
         vertical_layout.addWidget(self.tateChuYokoChecker)
         vertical_layout.addWidget(self.romanAlignmentChecker)
+        vertical_layout.addWidget(self.wordWrapChecker)
         vertical_layout.setSpacing(0)
         vertical_layout.setContentsMargins(0, 0, 0, 0)
         hl2.addLayout(vertical_layout)
@@ -1691,6 +1695,9 @@ class FontFormatPanel(Widget):
             preserve_focused_editors=False,
         )
         self.sync_alignment_controls(font_format)
+        self.wordWrapChecker.setChecked(
+            getattr(font_format, WORD_WRAP_PARAM, False)
+        )
         self.romanAlignmentChecker.setChecked(
             font_format.standard_vertical_roman_alignment
         )

@@ -724,6 +724,7 @@ class FontFormat(Config):
     vertical_alignment: VerticalAlignment = VerticalAlignment.Top
     vertical: bool = False
     standard_vertical_roman_alignment: bool = True
+    wrap_at_word_boundary: bool = False
     # None is constructor-only so legacy payloads can distinguish an omitted
     # weight from an explicitly saved Normal value. __post_init__ canonicalizes
     # every live instance to FontWeight.
