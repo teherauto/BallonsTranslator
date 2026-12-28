@@ -11,6 +11,7 @@ from qtpy.QtGui import (
     QTextCharFormat,
     QTextCursor,
     QTextDocument,
+    QTextLine,
     QTransform,
 )
 
@@ -38,8 +39,8 @@ def _format_cache_key(char_format: QTextCharFormat) -> bytes:
     return bytes(data)
 
 
-def _glyph_bounds(document: QTextDocument) -> QRectF:
-    line = document.firstBlock().layout().lineAt(0)
+def native_line_ink_bounds(line: QTextLine) -> QRectF:
+    """Measure positioned glyphs, including marks outside the font's line box."""
     bounds = QRectF()
     for run in line.glyphRuns():
         raw_font = run.rawFont()
@@ -64,7 +65,7 @@ def _build_native_text_document(
     document.setDocumentMargin(0.0)
     QTextCursor(document).insertText(text, char_format)
     document.adjustSize()
-    glyph_bounds = _glyph_bounds(document)
+    glyph_bounds = native_line_ink_bounds(document.firstBlock().layout().lineAt(0))
     ink_bounds = QRectF(glyph_bounds)
     outline = char_format.textOutline()
     if outline.style() != Qt.PenStyle.NoPen and outline.widthF() > 0.0:

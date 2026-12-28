@@ -35,6 +35,7 @@ from .rendering.indexing import (
     _utf16_slice,
 )
 from .rendering.glyph import draw_slanted_line
+from .rendering.native_document import native_line_ink_bounds
 from .rendering.native_paint import draw_native_layout
 from .rendering.ruby import (
     RubyBlockMetrics,
@@ -73,6 +74,7 @@ class HorizontalTextDocumentLayout(SceneTextLayout):
         self._cursor_update_rect = QRectF()
         self._ruby_metrics: List[RubyBlockMetrics] = []
         self._annotation_ink_bounds = QRectF()
+        self._base_ink_bounds: Optional[QRectF] = None
         self._plain_line_cache: dict[int, _PlainLineLayout] = {}
         self._plain_line_context: Optional[tuple] = None
 
@@ -738,6 +740,23 @@ class HorizontalTextDocumentLayout(SceneTextLayout):
                 horizontal_shifts=shifts,
             )
 
+    def base_ink_bounds(self) -> QRectF:
+        """Keep native overhang in the paint area, not in the editable frame."""
+        if self._base_ink_bounds is None:
+            bounds = QRectF()
+            block = self.document().firstBlock()
+            while block.isValid():
+                layout = block.layout()
+                for index in range(layout.lineCount()):
+                    ink = native_line_ink_bounds(layout.lineAt(index))
+                    if not ink.isEmpty():
+                        bounds = bounds.united(ink.translated(layout.position()))
+                block = block.next()
+            margin = self.effectPadding()
+            frame = QRectF(margin, margin, self.available_width, self.available_height)
+            self._base_ink_bounds = QRectF() if frame.contains(bounds) else bounds
+        return QRectF(self._base_ink_bounds)
+
     def annotation_ink_bounds(self) -> QRectF:
         return QRectF(self._annotation_ink_bounds)
 
@@ -948,6 +967,8 @@ class HorizontalTextDocumentLayout(SceneTextLayout):
         elif doc.defaultTextOption().alignment() == Qt.AlignmentFlag.AlignCenter:
             self._translate_rows(0., (self.max_height - new_height) / 2 - doc_margin)
 
+        # Native glyph positions include final alignment and bubble flow.
+        self._base_ink_bounds = None
         self._refresh_annotation_ink_bounds()
 
         self.documentSizeChanged.emit(QSizeF(self.max_width, self.max_height))
