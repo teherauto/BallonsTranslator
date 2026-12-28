@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from qtpy.QtCore import Signal, Qt, QEvent, QPointF, QRect, QSize, QSizeF, QLineF, QRectF, QSignalBlocker, QTimer, QThread
 from qtpy.QtWidgets import QDoubleSpinBox, QAbstractSpinBox, QGridLayout, QPushButton, QComboBox, QPlainTextEdit, QToolButton, QSizePolicy, QBoxLayout, QCheckBox, QHBoxLayout, QGraphicsView, QSpinBox, QStackedWidget, QVBoxLayout, QLabel, QGraphicsPixmapItem, QGraphicsEllipseItem, QGraphicsRectItem, QToolTip
+from qtpy.QtWidgets import QMenu
+from ballontranslator.utils.speech_bubble import BUBBLE_KINDS
 from qtpy.QtGui import QIcon, QPen, QColor, QCursor, QPainter, QPixmap, QBrush, QFont, QFontMetrics, QImage, QPainterPath
 
 from typing import Union, Tuple, List, Optional, Callable
@@ -883,6 +885,8 @@ class ShapeFillPanel(Widget):
         self.shapeCombobox.addItem(self.tr('Ellipse'), 'ellipse')
         self.shapeCombobox.addItem(self.tr('Elliptical bubble'), 'speech_ellipse')
         self.shapeCombobox.addItem(self.tr('Rectangular bubble'), 'speech_rect')
+        self.shapeCombobox.addItem(self.tr('Thought bubble'), 'speech_thought')
+        self.shapeCombobox.addItem(self.tr('Shout bubble'), 'speech_shout')
         self.shapeCombobox.currentIndexChanged.connect(self.on_shape_changed)
         self.colorPicker = ColorPickerLabel(self)
         self.colorPicker.setPickerColor(QColor(pcfg.drawpanel.shape_fill_color))
@@ -933,6 +937,7 @@ class ShapeFillPanel(Widget):
             ('edit', self.tr('Edit bubble')), ('style', self.tr('Apply style')),
             ('copy', self.tr('Copy')), ('paste', self.tr('Paste')),
             ('duplicate', self.tr('Duplicate')), ('delete', self.tr('Delete')),
+            ('add_tail', self.tr('Add tail')), ('remove_tail', self.tr('Remove last tail')),
         )):
             button = QPushButton(label, self.bubble_tools)
             button.setProperty('bubbleAction', action)
@@ -941,9 +946,31 @@ class ShapeFillPanel(Widget):
                 button.setEnabled(False)
                 editor.selection_changed.connect(button.setEnabled)
             tools.addWidget(button, i//2, i%2)
+        for col, (title, entries) in enumerate((
+            (self.tr('Text box'), (('new_text', self.tr('Create text box')),
+                                   ('link', self.tr('Link existing text box')),
+                                   ('unlink', self.tr('Unlink text box')))),
+            (self.tr('My styles'), (('save_style', self.tr('Save style')),
+                                    ('load_style', self.tr('Load style')),
+                                    ('delete_style', self.tr('Delete style')))),
+        )):
+            button = QPushButton(title, self.bubble_tools)
+            menu = QMenu(button)
+            for key, label in entries:
+                option = menu.addAction(label)
+                option.setProperty('bubbleAction', key)
+                option.triggered.connect(self.bubble_action)
+            button.setMenu(menu)
+            button.setEnabled(False)
+            editor.selection_changed.connect(button.setEnabled)
+            tools.addWidget(button, 4, col)
+        self.autoText = QCheckBox(self.tr('Auto-create text box'))
+        self.autoText.setChecked(pcfg.drawpanel.bubble_auto_text)
+        self.autoText.toggled.connect(self.on_auto_text)
+        tools.addWidget(self.autoText, 5, 0, 1, 2)
         hint = QLabel(self.tr('Drag to draw. Click a bubble to edit. Orange handles: tail and rotation. Right click to deselect.'))
         hint.setWordWrap(True)
-        tools.addWidget(hint, 3, 0, 1, 2)
+        tools.addWidget(hint, 6, 0, 1, 2)
         layout.addWidget(self.bubble_tools, 6, 0, 1, 2)
         self.bubble_tools.hide()
         layout.setVerticalSpacing(14)
@@ -951,6 +978,9 @@ class ShapeFillPanel(Widget):
 
     def bubble_action(self) -> None:
         self.editor.action(self.sender().property('bubbleAction'))
+
+    def on_auto_text(self, checked: bool) -> None:
+        pcfg.drawpanel.bubble_auto_text = checked
 
     def sync_border_controls(self) -> None:
         enabled = self.borderChecker.isChecked()
@@ -990,7 +1020,7 @@ class ShapeFillPanel(Widget):
         self.editor.canvas.cancel_shape_fill()
         self.editor.clear()
         pcfg.drawpanel.shape_fill_shape = self.shapeCombobox.currentData()
-        self.bubble_tools.setVisible(pcfg.drawpanel.shape_fill_shape in ('speech_ellipse', 'speech_rect'))
+        self.bubble_tools.setVisible(pcfg.drawpanel.shape_fill_shape in BUBBLE_KINDS)
 
     def on_color_changed(self, valid: bool) -> None:
         if valid:
@@ -2101,6 +2131,7 @@ class DrawingPanel(Widget):
             self.shapePanel.shapeCombobox.findData(config.shape_fill_shape)
         )
         self.shapePanel.colorPicker.setPickerColor(QColor(config.shape_fill_color))
+        self.shapePanel.autoText.setChecked(config.bubble_auto_text)
         self.shapePanel.alphaSlider.setValue(config.shape_fill_alpha)
         self.shapePanel.borderChecker.setChecked(config.shape_border_enabled)
         self.shapePanel.set_border_width(config.shape_border_width)

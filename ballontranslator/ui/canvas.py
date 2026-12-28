@@ -2274,9 +2274,10 @@ class Canvas(QGraphicsScene):
         # Equal command counts alone do not identify the saved document.
         self.draw_undo_stack.setClean()
         self.text_undo_stack.setClean()
+        self.balloons.text_touched = False
 
     def text_change_unsaved(self) -> bool:
-        return not self.text_undo_stack.isClean()
+        return not self.text_undo_stack.isClean() or (self.balloons.text_touched and self.draw_change_unsaved())
 
     def draw_change_unsaved(self) -> bool:
         return not self.draw_undo_stack.isClean()

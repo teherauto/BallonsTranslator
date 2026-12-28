@@ -128,6 +128,7 @@ class TextBlock:
     bubble_shape: Optional[BubbleShape] = None
     bubble_layout: bool = False
     bubble_group: Optional[str] = None
+    speech_text_id: str = ''
 
     region_mask: np.ndarray = None
     region_inpaint_dict: Dict = None
@@ -289,6 +290,9 @@ class TextBlock:
         self.fontformat.alignment = value
 
     def __post_init__(self) -> None:
+        if not isinstance(self.speech_text_id, str) or self.speech_text_id and not re.fullmatch('[0-9a-f]{32}', self.speech_text_id):
+            LOGGER.warning('Ignoring invalid speech text identifier')
+            self.speech_text_id = ''
         self.text_alpha_mask = load_text_alpha_mask(self.text_alpha_mask)
         self.bubble_shape = load_bubble_shape(self.bubble_shape)
         if not isinstance(self.bubble_layout, bool):

@@ -1806,6 +1806,7 @@ class MainWindow(mainwindow_cls):
             return True
 
         if update_scene_text or save_proj:
+            self.canvas.balloons.cancel()
             # Resolve text-transform editor state before both the canonical
             # project snapshot and the result-image render consume it. The
             # render-only translation completion path saves its project first.

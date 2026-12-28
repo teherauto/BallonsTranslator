@@ -25,6 +25,7 @@ from .llm_profiles import (
     sync_codex_profile,
 )
 from .secret_store import SecretStore
+from .speech_bubble import BUBBLE_KINDS, load_styles
 from .text_effects import without_project_raster_effects
 
 class RunStatus:
@@ -286,6 +287,8 @@ class DrawPanelConfig(Config):
     recttool_dilate_ksize: int = 2
     selection_shape: str = 'rectangle'
     shape_fill_shape: str = 'rectangle'
+    bubble_auto_text: bool = False
+    bubble_styles: dict = field(default_factory=dict)
     shape_fill_color: str = '#ffffff'
     shape_fill_alpha: int = 255
     shape_border_enabled: bool = False
@@ -339,7 +342,11 @@ class DrawPanelConfig(Config):
             if not isinstance(value, str) or (name == 'inpainter' and not value.strip()):
                 LOGGER.warning('Discard invalid drawpanel.%s config.', name)
                 setattr(self, name, default)
-        if self.shape_fill_shape not in ('rectangle', 'ellipse', 'speech_rect', 'speech_ellipse'):
+        self.bubble_styles = load_styles(self.bubble_styles)
+        if type(self.bubble_auto_text) is not bool:
+            LOGGER.warning('Discard invalid bubble_auto_text')
+            self.bubble_auto_text = False
+        if self.shape_fill_shape not in ('rectangle', 'ellipse', *BUBBLE_KINDS):
             LOGGER.warning('Discard invalid drawpanel.shape_fill_shape %r.', self.shape_fill_shape)
             self.shape_fill_shape = 'rectangle'
         if (

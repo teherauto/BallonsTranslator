@@ -6992,6 +6992,58 @@ Véglegesítés: Kattintson duplán, kattintson az első csúcsra vagy nyomja me
 <context>
     <name>ShapeFillPanel</name>
     <message>
+        <source>Thought bubble</source>
+        <translation>Gondolatbuborék</translation>
+    </message>
+    <message>
+        <source>Shout bubble</source>
+        <translation>Kiabálásbuborék</translation>
+    </message>
+    <message>
+        <source>Text box</source>
+        <translation>Szövegdoboz</translation>
+    </message>
+    <message>
+        <source>Save style</source>
+        <translation>Stílus mentése</translation>
+    </message>
+    <message>
+        <source>Add tail</source>
+        <translation>Farok hozzáadása</translation>
+    </message>
+    <message>
+        <source>Remove last tail</source>
+        <translation>Utolsó farok törlése</translation>
+    </message>
+    <message>
+        <source>Create text box</source>
+        <translation>Új szövegdoboz</translation>
+    </message>
+    <message>
+        <source>Link existing text box</source>
+        <translation>Meglévő szövegdoboz hozzárendelése</translation>
+    </message>
+    <message>
+        <source>Unlink text box</source>
+        <translation>Hozzárendelés megszüntetése</translation>
+    </message>
+    <message>
+        <source>My styles</source>
+        <translation>Saját stílusok</translation>
+    </message>
+    <message>
+        <source>Load style</source>
+        <translation>Stílus betöltése</translation>
+    </message>
+    <message>
+        <source>Delete style</source>
+        <translation>Stílus törlése</translation>
+    </message>
+    <message>
+        <source>Auto-create text box</source>
+        <translation>Automatikus szövegdoboz</translation>
+    </message>
+    <message>
         <source>Elliptical bubble</source>
         <translation>Elliptikus szövegbuborék</translation>
     </message>
@@ -7408,6 +7460,54 @@ Véglegesítés: Kattintson duplán, kattintson az első csúcsra vagy nyomja me
 </context>
 <context>
     <name>SpeechBubbleEditor</name>
+    <message>
+        <source>Thought bubble</source>
+        <translation>Gondolatbuborék</translation>
+    </message>
+    <message>
+        <source>Shout bubble</source>
+        <translation>Kiabálásbuborék</translation>
+    </message>
+    <message>
+        <source>Text box</source>
+        <translation>Szövegdoboz</translation>
+    </message>
+    <message>
+        <source>Save style</source>
+        <translation>Stílus mentése</translation>
+    </message>
+    <message>
+        <source>No unlinked text boxes.</source>
+        <translation>Nincs szabad szövegdoboz.</translation>
+    </message>
+    <message>
+        <source>Link text box</source>
+        <translation>Szövegdoboz hozzárendelése</translation>
+    </message>
+    <message>
+        <source>Unlink the current text box first.</source>
+        <translation>Előbb szüntesd meg a jelenlegi hozzárendelést.</translation>
+    </message>
+    <message>
+        <source>Style name</source>
+        <translation>Stílus neve</translation>
+    </message>
+    <message>
+        <source>Overwrite existing style?</source>
+        <translation>Felülírod a meglévő stílust?</translation>
+    </message>
+    <message>
+        <source>No saved styles.</source>
+        <translation>Nincs mentett stílus.</translation>
+    </message>
+    <message>
+        <source>Bubble styles</source>
+        <translation>Buborékstílusok</translation>
+    </message>
+    <message>
+        <source>Delete this style?</source>
+        <translation>Törlöd ezt a stílust?</translation>
+    </message>
     <message>
         <source>Cancel</source>
         <translation>Mégse</translation>

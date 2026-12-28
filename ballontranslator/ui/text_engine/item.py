@@ -729,6 +729,8 @@ class TextBlkItem(QGraphicsTextItem):
         # A mouse drag reaches the undo command at its final position, so this
         # must sync even when the setter itself observes a zero delta.
         self._sync_block_xyxy()
+        if self.blk.speech_text_id and hasattr(self.scene(), 'balloons'):
+            self.scene().balloons.follow_text(self)
         if changed:
             self.visual_geometry_changed.emit()
         return changed

@@ -6,6 +6,9 @@ import re
 
 from .logger import logger as LOGGER
 
+BUBBLE_KINDS = ('speech_ellipse', 'speech_rect', 'speech_thought', 'speech_shout')
+STYLE_FIELDS = ('kind', 'fill', 'alpha', 'stroke', 'border', 'radius', 'width', 'curve', 'tail')
+
 
 @dataclass(frozen=True)
 class SpeechBubble:
@@ -26,10 +29,23 @@ class SpeechBubble:
     alpha: int = 255
     stroke: str = '#000000'
     border: int = 3
+    text_id: str = ''
+    # Additional page-space tips: x, y, width, bend. Pinning applies to all tips.
+    tails: tuple = ()
 
     def __post_init__(self) -> None:
-        if self.kind not in ('speech_ellipse', 'speech_rect'):
+        if self.kind not in BUBBLE_KINDS:
             raise ValueError('unknown balloon type')
+        if not isinstance(self.text_id, str) or self.text_id and not re.fullmatch('[a-f0-9]{32}', self.text_id):
+            raise ValueError('invalid text link')
+        if not isinstance(self.tails, (list, tuple)) or len(self.tails) > 15:
+            raise ValueError('invalid tail list')
+        for tip in self.tails:
+            if not isinstance(tip, (list, tuple)) or len(tip) != 4 or any(
+                type(v) not in (int, float) or not -1e7 <= v <= 1e7 for v in tip
+            ) or not 1 <= tip[2] <= 10000 or abs(tip[3]) > 100:
+                raise ValueError('invalid extra tail')
+        object.__setattr__(self, 'tails', tuple(map(tuple, self.tails)))
         for value in (
             self.x,
             self.y,
@@ -59,6 +75,22 @@ class SpeechBubble:
                 raise ValueError('invalid balloon color')
 
 
+def load_styles(data: object) -> dict:
+    result = {}
+    if not isinstance(data, dict):
+        LOGGER.warning('Ignoring invalid speech bubble styles')
+        return result
+    for name, style in data.items():
+        try:
+            if not isinstance(name, str) or not name.strip() or not isinstance(style, dict) or set(style) != set(STYLE_FIELDS):
+                raise ValueError('invalid style fields')
+            SpeechBubble(x=0, y=0, w=10, h=10, tx=5, ty=20, **style)
+            result[name] = style.copy()
+        except (ValueError, TypeError) as exc:
+            LOGGER.warning('Ignoring invalid bubble style %r: %s', name, exc)
+    return result
+
+
 def load_speech_bubbles(data: object) -> dict:
     """Keep valid siblings even if one optional drawing record is broken."""
     result = {}
@@ -70,13 +102,25 @@ def load_speech_bubbles(data: object) -> dict:
         if not isinstance(records, list):
             LOGGER.warning('Ignoring invalid speech bubbles for %s', page)
             continue
+        links = set()
         for record in records:
             try:
                 if not isinstance(record, dict):
                     raise ValueError('expected a record')
                 if record.keys() - known:
                     LOGGER.warning('Ignoring unknown speech bubble fields for %s', page)
-                bubble = SpeechBubble(**{k: v for k, v in record.items() if k in known})
+                values = {k: v for k, v in record.items() if k in known}
+                extras = {k: values.pop(k) for k in ('text_id', 'tails') if k in values}
+                for key, value in extras.items():
+                    try:
+                        SpeechBubble(**values, **{key: value})
+                        if key == 'text_id' and value and value in links:
+                            raise ValueError('duplicate text link')
+                        values[key] = value
+                    except (TypeError, ValueError) as exc:
+                        LOGGER.warning('Ignoring %s for %s: %s', key, page, exc)
+                bubble = SpeechBubble(**values)
+                links.add(bubble.text_id)
             except (ValueError, TypeError) as exc:
                 LOGGER.warning('Ignoring invalid speech bubble for %s: %s', page, exc)
                 continue

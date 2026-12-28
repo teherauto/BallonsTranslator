@@ -32,6 +32,21 @@ class DrawPanelConfigTest(unittest.TestCase):
         self.assertEqual(config.module.inpainter, 'LLMInpaint')
         self.assertEqual(config.module.inpaint_llm_id, 'codex')
 
+    def test_named_balloon_style_and_auto_text_survive_restart(self) -> None:
+        from ballontranslator.utils.speech_bubble import SpeechBubble, STYLE_FIELDS
+        config = ProgramConfig()
+        self.assertFalse(config.drawpanel.bubble_auto_text)
+        b = SpeechBubble('speech_thought', 10, 20, 90, 70, 20, 100, curve=25, fill='#efefef')
+        style = {k: getattr(b, k) for k in STYLE_FIELDS}
+        config.drawpanel.bubble_styles['Álom'] = style
+        config.drawpanel.bubble_auto_text = True
+        saved = json.loads(json_dump_program_config(config))
+        saved['drawpanel']['bubble_styles']['broken'] = dict(style, curve=101)
+        with self.assertLogs('BallonTranslator', level='WARNING'):
+            loaded = self.load_config(saved)
+        self.assertEqual(loaded.drawpanel.bubble_styles, {'Álom': style})
+        self.assertTrue(loaded.drawpanel.bubble_auto_text)
+
     def test_qwen_padding_round_trip_and_legacy_pixel_setting(self) -> None:
         with self.assertLogs('BallonTranslator', level='WARNING'):
             config = self.load_config({'drawpanel': {'qwen_brush_margin': 384}})

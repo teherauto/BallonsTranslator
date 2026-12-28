@@ -124,6 +124,39 @@ class ShapeFillTests(unittest.TestCase):
                 np.testing.assert_array_equal(before, self.rendered())
                 self.assertFalse(editor.records)
 
+    def test_thought_shout_multiple_tails_and_styles(self) -> None:
+        from qtpy.QtWidgets import QInputDialog
+        from ballontranslator.ui.speech_bubbles import text_shape
+        from ballontranslator.utils.speech_bubble import load_speech_bubbles
+        editor = self.canvas.balloons
+        combo = self.panel.shapePanel.shapeCombobox
+        for kind in ('speech_thought', 'speech_shout'):
+            combo.setCurrentIndex(combo.findData(kind))
+            self.drag(QPointF(15, 15), QPointF(75, 55))
+            self.assertTrue(editor.selected())
+            self.assertGreater(len(text_shape(editor.records[0]).nodes), 3)
+            editor.action('add_tail')
+            self.drag(editor.handles['1:tip'], QPointF(10, 90))
+            b = editor.records[0]
+            self.assertEqual(b.tails[0][:2], (10, 90))
+            self.assertEqual(load_speech_bubbles(json.loads(json.dumps({'p': [asdict(b)]})))['p'], [b])
+            self.drag(QPointF(45, 35), QPointF(50, 40))
+            self.assertEqual(editor.records[0].tails[0][:2], (15, 95))
+            editor.action('remove_tail')
+            self.assertFalse(editor.records[0].tails)
+            self.canvas.undo()
+            self.assertTrue(editor.records[0].tails)
+            with patch.object(QInputDialog, 'getText', return_value=(kind, True)):
+                editor.action('save_style')
+            editor.action('delete')
+        combo.setCurrentIndex(2)
+        self.drag(QPointF(15, 15), QPointF(75, 55))
+        with patch.object(QInputDialog, 'getItem', return_value=('speech_shout', True)):
+            editor.action('load_style')
+        self.assertEqual(editor.records[0].kind, 'speech_shout')
+        self.canvas.undo()
+        self.assertEqual(editor.records[0].kind, 'speech_ellipse')
+
     def test_balloon_numeric_tail_and_style(self) -> None:
         from qtpy.QtWidgets import QDialog, QSpinBox
         from ballontranslator.ui.speech_bubbles import center

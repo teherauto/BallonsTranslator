@@ -46,6 +46,7 @@ def duplicate_selected_blocks() -> None:
     try:
         for item in items:
             blk = copy.deepcopy(item.blk)
+            blk.speech_text_id = ''
             blk.adjust_pos(DUPLICATE_OFFSET, DUPLICATE_OFFSET)
             blkitem_list.append(manager.addTextBlock(blk))
             pair_widget_list.append(manager.pairwidget_list[-1])

@@ -378,6 +378,7 @@ class SceneTextManager(QObject):
         self.app = app     
         self.mainwindow = mainwindow
         self.canvas = canvas
+        canvas.balloons.manager = self
         canvas.switch_text_item.connect(self.on_switch_textitem)
         self.canvas.end_create_textblock.connect(self.onEndCreateTextBlock)
         self.canvas.paste2selected_textitems.connect(self.on_paste2selected_textitems)
@@ -857,6 +858,7 @@ class SceneTextManager(QObject):
         groups: dict[str, str] = {}
         for blk in self.canvas.clipboard_blks:
             blk = copy.deepcopy(blk)
+            blk.speech_text_id = ''
             if blk.bubble_group is not None:
                 if blk.bubble_group not in groups:
                     groups[blk.bubble_group] = uuid4().hex

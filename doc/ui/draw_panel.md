@@ -164,7 +164,7 @@ scene render includes the committed paths but excludes handles and live drafts.
 The optional project field `speech_bubbles` maps page names to ordered records
 in image pixels. Keep this data independent of text detection and translation.
 
-With either bubble tool active, drag empty space to create a bubble or drag
+With any bubble tool active, drag empty space to create a bubble or drag
 its body to move it. Square handles resize it. The top round handle rotates;
 the other round handles adjust tail width, curvature and tip. Right click
 deselects instead of erasing. Edit Bubble accepts a tip angle in page axes
@@ -173,6 +173,20 @@ moves with its body; pinning preserves the tip's page position. Apply Style
 copies the current Shape Fill colors, alpha and border onto the selection.
 Each completed gesture is one drawing-history command. Test page switching,
 project round trips and export without guides in `tests/test_shape_fill.py`.
+
+Thought balloons use a scalloped edge and a trail of circles. Shouts use
+spikes. Add Tail appends another independently draggable tip, width and bend;
+Remove Last Tail removes them in reverse order. Pinning affects all tips.
+My Styles saves the shape, fill, border, corner radius and primary tail
+appearance in the user configuration, not the page, position or text link.
+
+Auto-create Text Box is opt-in. Text Box also creates or links one existing
+block (nearest first by default). The page-local link uses the block's
+`speech_text_id`, not its position in the list. The text engine wraps inside
+the safe body, not the tails. Drawing edits own the paired frame in drawing
+history; text moves update the balloon in text history. Unlink and Delete
+preserve text. Duplicating either side does not copy the link. Verify paired
+history, persistence and text reflow in `tests/test_canvas_save_state.py`.
 
 Pen and raster shape edits belong to the drawing layer; inpaint and restoration belong
 to the page image and mask. Keep those targets separate and route commands through

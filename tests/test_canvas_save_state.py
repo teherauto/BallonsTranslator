@@ -104,6 +104,104 @@ class CanvasSaveStateTests(unittest.TestCase):
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         self.app.processEvents()
 
+    def _draw_dialogue(self, auto: bool):
+        from ballontranslator.ui.image_edit import ImageEditMode
+        self.canvas.updateCanvas()
+        self.canvas.editor_index = 0
+        self.canvas.setPaintMode(True)
+        self.manager.setTextEditMode(False)
+        self.canvas.set_translation_preview(True)
+        self.canvas.image_edit_mode = ImageEditMode.ShapeFillTool
+        editor = self.canvas.balloons
+        config = C.DrawPanelConfig(shape_fill_shape='speech_ellipse', bubble_auto_text=auto)
+        cfg = patch.object(C.pcfg, 'drawpanel', config)
+        cfg.start()
+        self.addCleanup(cfg.stop)
+        editor.press(QPointF(40, 20))
+        editor.release(QPointF(320, 150))
+        return editor
+
+    def test_auto_dialogue_text_undo_and_save(self) -> None:
+        editor = self._draw_dialogue(True)
+        self.assertEqual(len(self.manager.textblk_item_list), 2)
+        item = self.manager.textblk_item_list[-1]
+        self.assertIs(editor.linked(editor.records[0]), item)
+        self.assertIsNotNone(item.layout.flow_profile)
+        self.canvas.undo()
+        self.assertEqual(self.manager.textblk_item_list, [self.item])
+        self.canvas.redo()
+        self.assertIs(editor.linked(editor.records[0]), item)
+        self.assertTrue(self.canvas.text_change_unsaved())
+        self._revisit_page()
+        reopened = ProjImgTrans(self.directory.name)
+        b = reopened.speech_bubbles['01.png'][0]
+        self.assertTrue(b.text_id)
+        self.assertEqual(reopened.pages['01.png'][1].speech_text_id, b.text_id)
+        self.assertIs(editor.linked(b), self.manager.textblk_item_list[1])
+        self.assertIsNotNone(editor.linked(b).layout.flow_profile)
+
+    def test_dialogue_rewraps_without_inserting_line_breaks(self) -> None:
+        from dataclasses import replace
+        editor = self._draw_dialogue(False)
+        text = 'Egy szép nyári este újra itt vagyunk a ház előtt.'
+        self.item.setPlainText(text)
+        editor.assign(editor.records[0], self.item)
+        layout = self.item.document().firstBlock().layout()
+        wide = layout.lineCount()
+        self.assertGreater(wide, 1)
+        editor.change(replace(editor.records[0], w=140, h=180, kind='speech_rect'))
+        self.assertGreater(layout.lineCount(), wide)
+        self.assertEqual(self.item.toPlainText(), text)
+        self.canvas.undo()
+        self.assertEqual(layout.lineCount(), wide)
+        editor.action('delete')
+        self.assertEqual(self.item.toPlainText(), text)
+        self.assertIn(self.item, self.manager.textblk_item_list)
+
+    def test_existing_dialogue_flow_move_undo_and_detach(self) -> None:
+        from qtpy.QtWidgets import QInputDialog
+        from ballontranslator.ui.text_engine.editing.commands import MoveByKeyCommand
+        editor = self._draw_dialogue(False)
+        original = self.item.absBoundingRect(qrect=True)
+        with patch.object(QInputDialog, 'getItem', side_effect=lambda *args: (args[3][0], True)):
+            editor.action('link')
+        b = editor.records[0]
+        self.assertIs(editor.linked(b), self.item)
+        self.assertEqual(self.item.toPlainText(), 'Hello\nworld')
+        self.assertIsNotNone(self.item.layout.flow_profile)
+        self.canvas.undo()
+        self.assertEqual(self.item.absBoundingRect(qrect=True), original)
+        self.assertIsNone(self.item.layout.flow_profile)
+        self.canvas.redo()
+        p = QPointF(180, 85)
+        delta = QPointF(12, 15)
+        editor.press(p)
+        editor.move(p + delta)
+        self.assertEqual(self.item.absBoundingRect(qrect=True).center(), p + delta)
+        editor.cancel()
+        self.assertEqual(self.item.absBoundingRect(qrect=True).center(), p)
+        editor.press(p)
+        editor.release(p + delta)
+        self.assertEqual(self.item.absBoundingRect(qrect=True).center(), p + delta)
+        self.canvas.undo()
+        self.assertEqual(self.item.absBoundingRect(qrect=True).center(), p)
+        self.canvas.redo()
+        editor.action('add_tail')
+        self.canvas.push_text_command(MoveByKeyCommand([self.item], delta))
+        self.assertAlmostEqual(editor.records[0].x, b.x + 24)
+        self.canvas.undo()
+        self.assertFalse(editor.records[0].tails)
+        self.assertAlmostEqual(editor.records[0].x, b.x + 24)
+        self.assertEqual(self.item.absBoundingRect(qrect=True).center(), p + delta * 2)
+        self.canvas.undo_textedit()
+        self.assertAlmostEqual(editor.records[0].x, b.x + 12)
+        editor.action('duplicate')
+        self.assertFalse(editor.records[-1].text_id)
+        self.canvas.undo()
+        editor.action('unlink')
+        self.assertFalse(editor.records[0].text_id)
+        self.assertEqual(self.item.toPlainText(), 'Hello\nworld')
+
     def test_alignment_controls_switch_mode_and_follow_undo_and_save(self) -> None:
         panel = self.panel.formatpanel
         group = panel.alignBtnGroup
