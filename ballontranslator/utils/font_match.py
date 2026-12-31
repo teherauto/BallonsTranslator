@@ -34,6 +34,10 @@ class Candidate:
     qt_family: str
     weight: int = 400
     italic: bool = False
+    path: str = ''  # set for library faces that Qt has not loaded
+    face: int = 0
+    synthetic_bold: bool = False
+    synthetic_italic: bool = False
 
 
 @dataclass
@@ -66,6 +70,8 @@ class Match:
     color: List[int]
     stroke_color: Optional[List[int]]
     stroke_width: float  # relative to the font size
+    pitch: float = 0.0  # distance between rows on the page
+    alternatives: Tuple['Match', ...] = ()  # best distinct fonts, this one first
 
 
 def _tight(ink: np.ndarray, threshold: float = 0.5) -> Optional[Tuple[int, int, int, int]]:
@@ -567,8 +573,19 @@ def repeated_lettering(a: np.ndarray, b: np.ndarray) -> bool:
     return good.mean() >= .45 and len(distinct) >= 4
 
 
+def line_spacing_for(pitch: float, natural: float) -> float:
+    """Express a row distance as a multiple of the font's own line height.
+
+    >>> line_spacing_for(24, 20)
+    1.2
+    """
+    return round(min(max(pitch / natural, 0.7), 2.5) * 20) / 20
+
+
 class FontMatcher:
     """Search candidates; remember winners so repeated lettering stays fast."""
+
+    reuse_known = True
 
     def __init__(self, families: Sequence[Sequence[Candidate]],
                  cancelled: Callable[[], bool] = lambda: False) -> None:
@@ -583,10 +600,16 @@ class FontMatcher:
     def _glyphs(self, candidate: Candidate, text: str) -> Optional[np.ndarray]:
         key = candidate, text
         if key not in self._renders:
-            self._renders[key] = _render(_qfont(candidate, RENDER_PX), text)
+            if candidate.path:
+                from .font_library import render_file
+                self._renders[key] = render_file(candidate, text, RENDER_PX)
+            else:
+                self._renders[key] = _render(_qfont(candidate, RENDER_PX), text)
         return self._renders[key]
 
     def _covers(self, candidate: Candidate, text: str) -> bool:
+        if candidate.path:  # the index already picked faces by their letters
+            return True
         chars = ''.join(sorted(set(''.join(text.split()))))
         key = candidate.qt_family, chars
         if key not in self._coverage:
@@ -660,20 +683,31 @@ class FontMatcher:
             return None
         bare = ' '.join(w for w in source.split() if any(c.isalnum() for c in w)) or source
         texts = list(dict.fromkeys((source.upper(), source, bare.upper())))
-        needed = translation or source
         self._renders.clear()
         best = None
         winner = None
         tested = set()
-        # Check only successful families first, before probing the entire
-        # system for glyph coverage. Refit size, weight and slant per block.
-        for key in sorted(self._known, key=self._known.get, reverse=True)[:5]:
+        found: Dict[str, tuple] = {}
+
+        def note(result) -> None:
+            family = result[1].family
+            if family not in found or result[0] > found[family][0]:
+                found[family] = result
+
+        # Accented letters of the translation do not matter here: the closest
+        # typeface is wanted even if its accents still have to be drawn.
+        # Check successful families first, before probing the entire system
+        # for glyph coverage. Refit size, weight and slant per block.
+        known = sorted(self._known, key=self._known.get, reverse=True)[:5] if self.reuse_known else []
+        for key in known:
             if self.cancelled():
                 return None
             tested.add(key)
-            if not self._covers(key, needed) or not self._covers(key, source):
+            if not self._covers(key, source):
                 continue
             result = self._refine(sample, texts, self._groups[key])
+            if result:
+                note(result)
             if result and (best is None or result[0] > best[0]):
                 best, winner = result, key
                 if best[0] >= 0.82:
@@ -685,7 +719,7 @@ class FontMatcher:
                 if self.cancelled():
                     return None
                 candidate = group[0]
-                if candidate in tested or not self._covers(candidate, needed) or not self._covers(candidate, source):
+                if candidate in tested or not self._covers(candidate, source):
                     continue
                 score = None
                 for text in texts[:2]:
@@ -703,6 +737,8 @@ class FontMatcher:
                 if self.cancelled():
                     return None
                 result = self._refine(sample, texts, group)
+                if result:
+                    note(result)
                 if result and (best is None or result[0] > best[0]):
                     best, winner = result, group[0]
         if best is None:
@@ -712,18 +748,25 @@ class FontMatcher:
         score, candidate, size, spacing = best
         if score >= CONFIDENT:
             self._known[winner] = self._known.get(winner, 0) + 1
-        return self.format_sample(sample, candidate, score, size, spacing)
+        others = sorted((r for r in found.values() if r[1].family != best[1].family), key=lambda r: -r[0])
+        matches = [self.format_sample(sample, result[1], result[0], result[2], result[3])
+                   for result in (best, *others[:4])]
+        return replace(matches[0], alternatives=tuple(matches))
 
     @staticmethod
     def format_sample(sample, candidate, score, size, spacing):
         """Share lettering, but never copy another block's colour or layout."""
         size = max(1., float(round(size)))
-        line_spacing, alignment = None, None
+        line_spacing, alignment, pitch = None, None, 0.0
         if len(sample.lines) > 1:
             tops = [line.top for line in sample.lines]
             pitch = float(np.median(np.diff(tops)))
-            natural = QFontMetricsF(_qfont(candidate, max(int(size), 1))).height()
-            line_spacing = round(min(max(pitch / natural, 0.7), 2.5) * 20) / 20
+            if candidate.path:
+                from .font_library import file_line_height
+                natural = file_line_height(candidate, max(int(size), 1))
+            else:
+                natural = QFontMetricsF(_qfont(candidate, max(int(size), 1))).height()
+            line_spacing = line_spacing_for(pitch, natural)
             edges = np.array([[line.left, line.left + line.size[0] / 2, line.left + line.size[0]]
                               for line in sample.lines])
             spread = edges.std(axis=0)
@@ -734,4 +777,5 @@ class FontMatcher:
             letter_spacing=round(spacing * 20) / 20, line_spacing=line_spacing,
             alignment=alignment, color=sample.color, stroke_color=sample.stroke_color,
             stroke_width=round(sample.stroke_px / size, 2) if sample.stroke_color else 0.0,
+            pitch=pitch,
         )

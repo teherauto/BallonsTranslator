@@ -452,6 +452,12 @@ class TitleBar(Widget):
         self.match_font_selection_trigger = matchSelectionAction.triggered
         matchDocumentAction = QAction(self.tr('Recognise Font (Whole Document)'), self)
         self.match_font_document_trigger = matchDocumentAction.triggered
+        candidatesAction = QAction(self.tr('Font Candidates...'), self)
+        self.font_candidates_trigger = candidatesAction.triggered
+        indexLibraryAction = QAction(self.tr('Index Font Library...'), self)
+        self.index_font_library_trigger = indexLibraryAction.triggered
+        forgetLibraryAction = QAction(self.tr('Stop Using Font Library'), self)
+        self.forget_font_library_trigger = forgetLibraryAction.triggered
 
         fontExclusionAction = QAction(self.tr('Font Exclusion'), self)
         self.font_exclusion_trigger = fontExclusionAction.triggered
@@ -463,6 +469,9 @@ class TitleBar(Widget):
         toolsMenu.addSeparator()
         toolsMenu.addAction(matchSelectionAction)
         toolsMenu.addAction(matchDocumentAction)
+        toolsMenu.addAction(candidatesAction)
+        toolsMenu.addAction(indexLibraryAction)
+        toolsMenu.addAction(forgetLibraryAction)
         toolsMenu.addSeparator()
         toolsMenu.addAction(fontExclusionAction)
         self.toolsToolBtn.setMenu(toolsMenu)

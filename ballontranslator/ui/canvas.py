@@ -208,6 +208,7 @@ class Canvas(QGraphicsScene):
 
     run_blktrans = Signal(int)
     match_font = Signal()
+    choose_font = Signal()
 
     begin_scale_tool = Signal(QPointF)
     scale_tool = Signal(QPointF)
@@ -2078,6 +2079,8 @@ class Canvas(QGraphicsScene):
             squeeze_act = menu.addAction(self.tr("Squeeze"))
             match_font_act = menu.addAction(self.tr("Recognise Font"))
             match_font_act.setEnabled(self.have_selected_blkitem)
+            choose_font_act = menu.addAction(self.tr("Font Candidates..."))
+            choose_font_act.setEnabled(self.have_selected_blkitem)
             menu.addSeparator()
             translate_act = menu.addAction(self.tr("translate"))
             ocr_act = menu.addAction(self.tr("OCR"))
@@ -2113,6 +2116,8 @@ class Canvas(QGraphicsScene):
                 self.squeeze_blk.emit()
             elif rst == match_font_act:
                 self.match_font.emit()
+            elif rst == choose_font_act:
+                self.choose_font.emit()
             elif rst == translate_act:
                 self.run_blktrans.emit(-1)
             elif rst == ocr_act:

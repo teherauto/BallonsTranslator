@@ -565,6 +565,7 @@ class ProgramConfig(Config):
     text_transform_panel: bool = True
     expand_ttransform_panel: bool = True
     excluded_fonts: List[str] = field(default_factory=list)
+    font_library_dir: str = ''  # folder searched by font recognition
     custom_colors: List[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:

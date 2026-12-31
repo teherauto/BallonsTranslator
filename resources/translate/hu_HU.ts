@@ -425,6 +425,10 @@
         <source>Recognise Font</source>
         <translation>Betűtípus felismerése</translation>
     </message>
+    <message>
+        <source>Font Candidates...</source>
+        <translation>Betűtípus-jelöltek...</translation>
+    </message>
 </context>
 <context>
     <name>ColorPickerLabel</name>
@@ -6836,6 +6840,18 @@ Véglegesítés: Kattintson duplán, kattintson az első csúcsra vagy nyomja me
         <source>Recognise Font (Whole Document)</source>
         <translation>Betűtípus felismerése (teljes dokumentum)</translation>
     </message>
+    <message>
+        <source>Font Candidates...</source>
+        <translation>Betűtípus-jelöltek...</translation>
+    </message>
+    <message>
+        <source>Index Font Library...</source>
+        <translation>Betűtípuskönyvtár indexelése...</translation>
+    </message>
+    <message>
+        <source>Stop Using Font Library</source>
+        <translation>Betűtípuskönyvtár mellőzése</translation>
+    </message>
 </context>
 <context>
     <name>TorchInstallHelperDialog</name>
@@ -7781,6 +7797,46 @@ Véglegesítés: Kattintson duplán, kattintson az első csúcsra vagy nyomja me
     <message>
         <source>Uncertain matches left unchanged: {0}</source>
         <translation>Bizonytalan találatok, a formázás változatlan maradt: {0}</translation>
+    </message>
+    <message>
+        <source>Choose the font library folder</source>
+        <translation>Válassza ki a betűtípuskönyvtár mappáját</translation>
+    </message>
+    <message>
+        <source>Indexing fonts...</source>
+        <translation>Betűtípusok indexelése...</translation>
+    </message>
+    <message>
+        <source>Indexing failed: {0}</source>
+        <translation>Az indexelés nem sikerült: {0}</translation>
+    </message>
+    <message>
+        <source>Fonts in the index: {0}.</source>
+        <translation>Betűtípusok az indexben: {0}.</translation>
+    </message>
+    <message>
+        <source>Indexing was cancelled; index the folder again to continue.</source>
+        <translation>Az indexelés megszakadt; a folytatáshoz indexelje újra a mappát.</translation>
+    </message>
+    <message>
+        <source>Files without usable Latin letters: {0}</source>
+        <translation>Használható latin betűk nélküli fájlok: {0}</translation>
+    </message>
+    <message>
+        <source>Font recognition now searches only the installed fonts.</source>
+        <translation>A felismerés mostantól csak a telepített betűtípusok között keres.</translation>
+    </message>
+    <message>
+        <source>Recognise the font of the selected box first.</source>
+        <translation>Előbb futtassa a felismerést a kijelölt dobozon.</translation>
+    </message>
+    <message>
+        <source>Font for the selected boxes:</source>
+        <translation>A kijelölt dobozok betűtípusa:</translation>
+    </message>
+    <message>
+        <source>Letters missing from the fonts: {0}</source>
+        <translation>Hiányzó betűk a betűtípusokból: {0}</translation>
     </message>
 </context>
 </TS>

@@ -1177,6 +1177,10 @@ class MainWindow(mainwindow_cls):
         self.titleBar.match_font_selection_trigger.connect(self.font_match.recognise_selection)
         self.titleBar.match_font_document_trigger.connect(self.font_match.recognise_document)
         self.canvas.match_font.connect(self.font_match.recognise_selection)
+        self.titleBar.font_candidates_trigger.connect(self.font_match.choose_candidate)
+        self.canvas.choose_font.connect(self.font_match.choose_candidate)
+        self.titleBar.index_font_library_trigger.connect(self.font_match.index_library)
+        self.titleBar.forget_font_library_trigger.connect(self.font_match.forget_library)
 
         shortcutA = QShortcut(QKeySequence("A"), self)
         shortcutA.activated.connect(self.shortcutBefore)

@@ -1,4 +1,7 @@
 import os
+import re
+import shutil
+import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
@@ -15,6 +18,9 @@ from ballontranslator.ui.font_match_action import (
 from ballontranslator.utils import shared
 from ballontranslator.utils.config import pcfg
 from ballontranslator.utils.font_registry import FontEntry, FontRegistry
+from ballontranslator.utils.font_library import (
+    FontIndex, LibraryMatcher, build_index, face_group, list_fonts, render_file, system_font_dirs,
+)
 from ballontranslator.utils.font_match import (
     Candidate, FontMatcher, Match, extract_source, lettering_features, repeated_lettering, source_regions,
 )
@@ -171,6 +177,38 @@ class FontMatchTests(unittest.TestCase):
             created = missing_style_formats(found, existing)
         self.assertEqual([(s._style_name, s.font_size) for s in created], [('Comic B', 18)])
         self.assertEqual(len(existing), 1)
+
+    def test_library_index_finds_the_face_and_resumes(self):
+        files = [p for p in list_fonts(system_font_dirs())
+                 if re.search(r'(DejaVuSans|DejaVuSerif|DejaVuSansMono|LiberationSerif-Regular)\.ttf$|'
+                              r'(arial|times|cour|verdana|comic)\.ttf$', p, re.IGNORECASE)]
+        if len(files) < 3:
+            self.skipTest('needs a few common system fonts')
+        with tempfile.TemporaryDirectory() as folder:
+            library, index_dir = os.path.join(folder, 'lib'), os.path.join(folder, 'index')
+            os.makedirs(library)
+            for path in files:
+                shutil.copy(path, library)
+            with open(os.path.join(library, 'broken.ttf'), 'wb') as stream:
+                stream.write(b'not a font')
+            faces, unreadable = build_index(index_dir, [library])
+            self.assertEqual((faces, unreadable), (len(files), 1))
+            self.assertEqual(build_index(index_dir, [library]), (faces, unreadable))
+            index = FontIndex.load(index_dir)
+            target = index.entries[0]
+            candidate = face_group(target)[0]
+            ink = render_file(candidate, 'HAMBURGER QUIZ', 26)
+            pixels = np.full((100, ink.shape[1] + 80, 3), 255, np.uint8)
+            height, width = ink.shape
+            pixels[30:30 + height, 40:40 + width] = (255 - ink * 255).astype(np.uint8)[..., None]
+            match = LibraryMatcher(index).match_regions(
+                pixels, [[np.array(quad(40, 30, width, height))]], 0, 'HAMBURGER QUIZ')
+            self.assertEqual(match.candidate.path, target['path'])
+            self.assertLessEqual(abs(match.font_size - 26), 1)
+            self.assertIs(match.alternatives[0].candidate.path, match.candidate.path)
+            os.remove(target['path'])
+            build_index(index_dir, [library])
+            self.assertNotIn(target['path'], [e['path'] for e in FontIndex.load(index_dir).entries])
 
 
 if __name__ == '__main__':
