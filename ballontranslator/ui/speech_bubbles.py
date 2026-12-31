@@ -359,6 +359,7 @@ class BubbleEdit(QUndoCommand):
 
 class SpeechBubbleEditor(QObject):
     selection_changed = Signal(bool)
+    styles_changed = Signal()
     tail_selected = Signal(int)
 
     def __init__(self, canvas) -> None:
@@ -563,6 +564,11 @@ class SpeechBubbleEditor(QObject):
             tails[index - 1] = (*tails[index - 1][:4], enabled)
             self.change(replace(b, tails=tuple(tails)))
 
+    def apply_saved_style(self, name: str) -> None:
+        style = pcfg.drawpanel.bubble_styles.get(name)
+        if style is not None and self.selected() and self.drag is None:
+            self.change(replace(self.records[self.index], **style))
+
     def action(self, action: str) -> bool:
         if not self.active() or not self.canvas.imgtrans_proj.img_valid or self.drag is not None:
             return False
@@ -602,17 +608,18 @@ class SpeechBubbleEditor(QObject):
                         self.tr('Overwrite existing style?')) != QMessageBox.StandardButton.Yes:
                     return False
                 styles[name] = {k: getattr(b, k) for k in STYLE_FIELDS}
-        elif action in ('load_style', 'delete_style'):
+                self.styles_changed.emit()
+        elif action == 'delete_style':
             styles = pcfg.drawpanel.bubble_styles
             if not styles:
                 QMessageBox.information(self.canvas.gv, self.tr('Speech bubble'), self.tr('No saved styles.'))
                 return False
             name, ok = QInputDialog.getItem(self.canvas.gv, self.tr('Bubble styles'), self.tr('Style name'), sorted(styles), 0, False)
-            if ok and name in styles:
-                if action == 'load_style':
-                    self.change(replace(b, **styles[name]))
-                elif QMessageBox.question(self.canvas.gv, self.tr('Bubble styles'), self.tr('Delete this style?')) == QMessageBox.StandardButton.Yes:
-                    del styles[name]
+            if ok and name in styles and QMessageBox.question(
+                self.canvas.gv, self.tr('Bubble styles'), self.tr('Delete this style?')
+            ) == QMessageBox.StandardButton.Yes:
+                del styles[name]
+                self.styles_changed.emit()
         elif action == 'add_tail':
             if not b.tail:
                 self.change(replace(b, tail=True))

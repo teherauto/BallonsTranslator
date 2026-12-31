@@ -184,11 +184,45 @@ class ShapeFillTests(unittest.TestCase):
             editor.action('delete')
         combo.setCurrentIndex(2)
         self.drag(QPointF(15, 15), QPointF(75, 55))
-        with patch.object(QInputDialog, 'getItem', return_value=('speech_shout', True)):
-            editor.action('load_style')
+        picker = self.panel.shapePanel.stylePicker
+        picker.activated.emit(picker.findText('speech_shout'))
         self.assertEqual(editor.records[0].kind, 'speech_shout')
         self.canvas.undo()
         self.assertEqual(editor.records[0].kind, 'speech_ellipse')
+
+    def test_saved_corners_apply_from_picker_to_different_size(self) -> None:
+        from qtpy.QtWidgets import QInputDialog, QMessageBox
+        editor = self.canvas.balloons
+        panel = self.panel.shapePanel
+        picker = panel.stylePicker
+        panel.shapeCombobox.setCurrentIndex(panel.shapeCombobox.findData('speech_rect'))
+        self.drag(QPointF(10, 10), QPointF(90, 50))
+        self.assertFalse(picker.isEnabled())
+        editor.press(editor.handles[1, 1], ctrl=True)
+        editor.release(QPointF(82, 40))
+        source = editor.records[0]
+        with patch.object(QInputDialog, 'getText', return_value=('Ferde', True)):
+            editor.action('save_style')
+        self.assertTrue(picker.isEnabled())
+        editor.action('delete')
+        self.assertFalse(picker.isEnabled())
+        self.drag(QPointF(20, 20), QPointF(60, 80))
+        original = editor.records[0]
+        self.assertFalse(original.corners)
+        self.assertEqual(picker.itemText(0), 'Ferde')
+        QTest.keyClick(picker, Qt.Key.Key_Down)
+        self.assertEqual(editor.records[0].corners, source.corners)
+        self.assertEqual(editor.handles[1, 1], QPointF(56, 65))
+        self.canvas.undo()
+        self.assertEqual(editor.records[0], original)
+        self.canvas.redo()
+        self.assertEqual(editor.records[0].corners, source.corners)
+        with patch.object(QInputDialog, 'getItem', return_value=('Ferde', True)), \
+                patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.Yes):
+            editor.action('delete_style')
+        self.assertEqual(picker.count(), 0)
+        self.assertFalse(picker.isEnabled())
+        self.assertEqual(editor.records[0].corners, source.corners)
 
     def test_lightning_tail_selection_history_and_legacy_records(self) -> None:
         from ballontranslator.utils.speech_bubble import load_speech_bubbles

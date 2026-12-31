@@ -39,12 +39,16 @@ class DrawPanelConfigTest(unittest.TestCase):
         b = SpeechBubble('speech_thought', 10, 20, 90, 70, 20, 100, curve=25, fill='#efefef')
         style = {k: getattr(b, k) for k in STYLE_FIELDS}
         config.drawpanel.bubble_styles['Álom'] = style
+        skew = dict(style, kind='speech_rect', corners=((0, 0), (1, 0), (.9, .8), (0, 1)))
+        config.drawpanel.bubble_styles['Ferde'] = skew
         config.drawpanel.bubble_auto_text = True
         saved = json.loads(json_dump_program_config(config))
+        del saved['drawpanel']['bubble_styles']['Álom']['corners']
+        saved['drawpanel']['bubble_styles']['Invalid corners'] = dict(style, corners=[[1, 1]])
         saved['drawpanel']['bubble_styles']['broken'] = dict(style, curve=101)
         with self.assertLogs('BallonTranslator', level='WARNING'):
             loaded = self.load_config(saved)
-        self.assertEqual(loaded.drawpanel.bubble_styles, {'Álom': style})
+        self.assertEqual(loaded.drawpanel.bubble_styles, {'Álom': style, 'Ferde': skew, 'Invalid corners': style})
         self.assertTrue(loaded.drawpanel.bubble_auto_text)
 
     def test_qwen_padding_round_trip_and_legacy_pixel_setting(self) -> None:

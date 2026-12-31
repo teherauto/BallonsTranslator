@@ -1,13 +1,13 @@
 """Page-space dialogue balloons, independent of OCR text-flow outlines."""
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from math import isfinite
 import re
 
 from .logger import logger as LOGGER
 
 BUBBLE_KINDS = ('speech_ellipse', 'speech_rect', 'speech_thought', 'speech_shout')
-STYLE_FIELDS = ('kind', 'fill', 'alpha', 'stroke', 'border', 'radius', 'width', 'curve', 'tail', 'lightning')
+STYLE_FIELDS = ('kind', 'fill', 'alpha', 'stroke', 'border', 'radius', 'width', 'curve', 'tail', 'lightning', 'corners')
 
 
 @dataclass(frozen=True)
@@ -109,11 +109,17 @@ def load_styles(data: object) -> dict:
     for name, style in data.items():
         try:
             if isinstance(style, dict):
-                style = {'lightning': False, **style}
+                style = {'lightning': False, 'corners': (), **style}
             if not isinstance(name, str) or not name.strip() or not isinstance(style, dict) or set(style) != set(STYLE_FIELDS):
                 raise ValueError('invalid style fields')
-            SpeechBubble(x=0, y=0, w=10, h=10, tx=5, ty=20, **style)
-            result[name] = style.copy()
+            corners = style.pop('corners')
+            base = SpeechBubble(x=0, y=0, w=10, h=10, tx=5, ty=20, **style)
+            try:
+                style['corners'] = replace(base, corners=corners).corners
+            except ValueError as exc:
+                LOGGER.warning('Ignoring corners for bubble style %r: %s', name, exc)
+                style['corners'] = ()
+            result[name] = style
         except (ValueError, TypeError) as exc:
             LOGGER.warning('Ignoring invalid bubble style %r: %s', name, exc)
     return result

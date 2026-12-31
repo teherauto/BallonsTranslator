@@ -951,7 +951,6 @@ class ShapeFillPanel(Widget):
                                    ('link', self.tr('Link existing text box')),
                                    ('unlink', self.tr('Unlink text box')))),
             (self.tr('My styles'), (('save_style', self.tr('Save style')),
-                                    ('load_style', self.tr('Load style')),
                                     ('delete_style', self.tr('Delete style')))),
         )):
             button = QPushButton(title, self.bubble_tools)
@@ -964,6 +963,13 @@ class ShapeFillPanel(Widget):
             button.setEnabled(False)
             editor.selection_changed.connect(button.setEnabled)
             tools.addWidget(button, 4, col)
+        self.stylePicker = QComboBox(self.bubble_tools)
+        self.stylePicker.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.stylePicker.setPlaceholderText(self.tr('Load style'))
+        self.stylePicker.activated.connect(self.apply_saved_style)
+        editor.styles_changed.connect(self.refresh_styles)
+        editor.selection_changed.connect(self.sync_style_picker)
+        tools.addWidget(self.stylePicker, 5, 0, 1, 2)
         self.tailPicker = QComboBox(self.bubble_tools)
         self.lightning = QCheckBox(self.tr('Lightning tail'), self.bubble_tools)
         self.tailPicker.currentIndexChanged.connect(self.sync_lightning)
@@ -971,15 +977,15 @@ class ShapeFillPanel(Widget):
         editor.selection_changed.connect(self.sync_tails)
         editor.tail_selected.connect(self.tailPicker.setCurrentIndex)
         self.sync_tails(False)
-        tools.addWidget(self.tailPicker, 5, 0)
-        tools.addWidget(self.lightning, 5, 1)
+        tools.addWidget(self.tailPicker, 6, 0)
+        tools.addWidget(self.lightning, 6, 1)
         self.autoText = QCheckBox(self.tr('Auto-create text box'))
         self.autoText.setChecked(pcfg.drawpanel.bubble_auto_text)
         self.autoText.toggled.connect(self.on_auto_text)
-        tools.addWidget(self.autoText, 6, 0, 1, 2)
+        tools.addWidget(self.autoText, 7, 0, 1, 2)
         hint = QLabel(self.tr('Drag to draw. Click a bubble to edit. Ctrl+drag a rectangle corner to move it independently. Orange handles: tail and rotation. Right click to deselect.'))
         hint.setWordWrap(True)
-        tools.addWidget(hint, 7, 0, 1, 2)
+        tools.addWidget(hint, 8, 0, 1, 2)
         layout.addWidget(self.bubble_tools, 6, 0, 1, 2)
         self.bubble_tools.hide()
         layout.setVerticalSpacing(14)
@@ -987,6 +993,18 @@ class ShapeFillPanel(Widget):
 
     def bubble_action(self) -> None:
         self.editor.action(self.sender().property('bubbleAction'))
+
+    def refresh_styles(self) -> None:
+        self.stylePicker.clear()
+        self.stylePicker.addItems(sorted(pcfg.drawpanel.bubble_styles, key=str.casefold))
+        self.sync_style_picker(self.editor.selected())
+
+    def sync_style_picker(self, selected: bool) -> None:
+        self.stylePicker.setCurrentIndex(-1)
+        self.stylePicker.setEnabled(selected and self.stylePicker.count() > 0)
+
+    def apply_saved_style(self, index: int) -> None:
+        self.editor.apply_saved_style(self.stylePicker.itemText(index))
 
     def on_auto_text(self, checked: bool) -> None:
         pcfg.drawpanel.bubble_auto_text = checked
@@ -2164,6 +2182,7 @@ class DrawingPanel(Widget):
         )
         self.shapePanel.colorPicker.setPickerColor(QColor(config.shape_fill_color))
         self.shapePanel.autoText.setChecked(config.bubble_auto_text)
+        self.shapePanel.refresh_styles()
         self.shapePanel.alphaSlider.setValue(config.shape_fill_alpha)
         self.shapePanel.borderChecker.setChecked(config.shape_border_enabled)
         self.shapePanel.set_border_width(config.shape_border_width)
