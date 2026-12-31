@@ -17,6 +17,7 @@ from ..utils import config as C
 from ..utils import shared
 from ..utils.config import pcfg
 from ..utils.font_match import CONFIDENT, Candidate, FontMatcher, Match, source_regions
+from ..utils.font_registry import normalize_key
 from ..utils.fontformat import FontFormat, LineSpacingType, TextTransformStack, VerticalAlignment
 from ..utils.io_utils import imread
 from ..utils.logger import logger as LOGGER
@@ -32,8 +33,9 @@ PICTURE_FONTS = re.compile(
 
 
 def font_candidates() -> List[List[Candidate]]:
-    """List the installed and custom families the font pickers offer."""
+    """Build recognition candidates without changing the manual font picker."""
     families = []
+    legacy = {normalize_key(name) for name in shared.LEGACY_FONTS} if shared.ON_WINDOWS else set()
     for entry in shared.FONT_REGISTRY.entries(False, pcfg.excluded_fonts):
         # Dingbat and icon fonts answer for Latin characters with pictures.
         if PICTURE_FONTS.search(entry.canonical_family):
@@ -43,10 +45,18 @@ def font_candidates() -> List[List[Candidate]]:
         group = []
         for weight, italic in ((regular, False), (regular, True), (700, False), (700, True)):
             family = entry.storage_family_for_weight(weight)
-            candidate = Candidate(family, font_family_for_qt(family, weight), weight, italic)
+            qt_family = font_family_for_qt(family, weight)
+            # Probing legacy system faces with QFontMetricsF repeatedly fails
+            # under DirectWrite. Check resolved names too, before rendering.
+            if legacy and entry.source == 'system' and any(
+                normalize_key(name) in legacy for name in (family, qt_family)
+            ):
+                continue
+            candidate = Candidate(family, qt_family, weight, italic)
             if candidate not in group:
                 group.append(candidate)
-        families.append(group)
+        if group:
+            families.append(group)
     return families
 
 

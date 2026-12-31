@@ -9,7 +9,10 @@ from qtpy.QtCore import QPointF
 from qtpy.QtGui import QColor, QFont, QFontInfo, QImage, QPainter
 from qtpy.QtWidgets import QApplication
 
-from ballontranslator.ui.font_match_action import apply_match, fit_box, missing_style_formats
+from ballontranslator.ui.font_match_action import apply_match, fit_box, font_candidates, missing_style_formats
+from ballontranslator.utils import shared
+from ballontranslator.utils.config import pcfg
+from ballontranslator.utils.font_registry import FontEntry, FontRegistry
 from ballontranslator.utils.font_match import (
     Candidate, FontMatcher, Match, extract_source, source_regions,
 )
@@ -50,6 +53,26 @@ class FontMatchTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.app = QApplication.instance() or QApplication([])
         cls.family = QFontInfo(QFont()).family()
+
+    def test_windows_recognition_skips_legacy_system_faces_only(self):
+        names = sorted(shared.LEGACY_FONTS) + ['Courier New', 'Modern No. 20', 'Segoe UI']
+        system = [FontEntry(n, n, n, 'system') for n in names]
+        system.append(FontEntry('Old Alias', 'Old Alias', 'small  fonts', 'system'))
+        registry = FontRegistry(system_entries=system)
+        with patch.object(shared, 'FONT_REGISTRY', registry), patch.object(pcfg, 'excluded_fonts', ['Segoe UI']):
+            with patch.object(shared, 'ON_WINDOWS', True):
+                groups = font_candidates()
+                self.assertTrue(all(groups))
+                self.assertEqual({c.family for group in groups for c in group}, {'Courier New', 'Modern No. 20'})
+            with patch.object(shared, 'ON_WINDOWS', False):
+                self.assertIn('Roman', {group[0].family for group in font_candidates()})
+            self.assertEqual(len(registry.system_entries), len(system))
+
+    def test_custom_font_with_legacy_name_is_still_available(self):
+        registry = FontRegistry(custom_entries=[FontEntry('Script', 'Script', 'Script', 'custom')])
+        with patch.object(shared, 'FONT_REGISTRY', registry), patch.object(shared, 'ON_WINDOWS', True), \
+                patch.object(pcfg, 'excluded_fonts', []):
+            self.assertEqual(font_candidates()[0][0].family, 'Script')
 
     def test_stale_lines_fall_back_to_the_box(self):
         regions = source_regions([quad(500, 500, 40, 10)], [0, 0, 40, 10])
