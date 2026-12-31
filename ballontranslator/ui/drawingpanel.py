@@ -983,7 +983,7 @@ class ShapeFillPanel(Widget):
         self.autoText.setChecked(pcfg.drawpanel.bubble_auto_text)
         self.autoText.toggled.connect(self.on_auto_text)
         tools.addWidget(self.autoText, 7, 0, 1, 2)
-        hint = QLabel(self.tr('Drag to draw. Click a bubble to edit. Ctrl+drag a rectangle corner to move it independently. Orange handles: tail and rotation. Right click to deselect.'))
+        hint = QLabel(self.tr('Drag to draw. Click to edit. Ctrl+drag a rectangle corner to move it independently. Drag the orange tail tip into another bubble to connect, or out to disconnect. Right click to deselect.'))
         hint.setWordWrap(True)
         tools.addWidget(hint, 8, 0, 1, 2)
         layout.addWidget(self.bubble_tools, 6, 0, 1, 2)

@@ -93,6 +93,74 @@ class ShapeFillTests(unittest.TestCase):
     def rendered(self) -> np.ndarray:
         return pixmap2ndarray(self.canvas.render_result_img())
 
+    def test_connected_chain_render_move_detach_and_reload(self) -> None:
+        from dataclasses import replace
+        from ballontranslator.ui.speech_bubbles import page_paths
+        with TemporaryDirectory() as directory:
+            Image.fromarray(self.project.img_array).save(Path(directory) / 'a.png')
+            self.project.load(directory)
+            self.canvas.updateCanvas()
+            combo = self.panel.shapePanel.shapeCombobox
+            combo.setCurrentIndex(combo.findData('speech_rect'))
+            editor = self.canvas.balloons
+            for y in (4, 40, 76):
+                editor.clear()
+                self.drag(QPointF(15, y), QPointF(85, y + 18))
+                editor.change(replace(editor.records[-1], width=10, radius=0, border=2, tail=y != 76))
+            for i in (0, 1):
+                editor.select(i)
+                self.drag(editor.handles['tip'], QPointF(50, 49 + 36 * i))
+                self.assertEqual(editor.records[i].connections[0][1], editor.records[i + 1].bubble_id)
+            editor.clear()
+            pixels = self.rendered()
+            for y in (22, 30, 40, 58, 65, 76):
+                np.testing.assert_array_equal(pixels[y, 50], (224, 40, 70, 255))
+            self.assertEqual(sum(not p.isEmpty() for p in page_paths(editor.records)[0]), 1)
+            self.drag(QPointF(36, 49), QPointF(42, 49))
+            self.assertEqual(editor.index, 1)
+            editor.select(0)
+            self.assertEqual(editor.handles['tip'], QPointF(56, 49))
+            self.project.save()
+            reopened = ProjImgTrans(directory)
+            self.assertEqual(reopened.speech_bubbles, self.project.speech_bubbles)
+            self.canvas.imgtrans_proj = reopened
+            self.canvas.updateCanvas()
+            editor.select(0)
+            self.assertEqual(editor.handles['tip'], QPointF(56, 49))
+            self.drag(editor.handles['tip'], QPointF(6, 31))
+            self.assertFalse(editor.records[0].connections)
+            self.canvas.undo()
+            self.assertTrue(editor.records[0].connections)
+            editor.select(1)
+            editor.action('delete')
+            self.assertFalse(editor.records[0].connections)
+            self.canvas.undo()
+            self.assertEqual(editor.records[0].connections[0][1], editor.records[1].bubble_id)
+            self.assertEqual(len(editor.records), 3)
+
+    def test_extra_tail_connection_preview_and_copy(self) -> None:
+        editor = self.canvas.balloons
+        self.panel.shapePanel.shapeCombobox.setCurrentIndex(2)
+        self.drag(QPointF(10, 5), QPointF(70, 30))
+        editor.clear()
+        self.drag(QPointF(20, 60), QPointF(90, 90))
+        editor.select(0)
+        editor.action('add_tail')
+        saved = self.rendered()
+        editor.press(editor.handles['1:tip'])
+        editor.move(QPointF(55, 75))
+        editor.cancel()
+        np.testing.assert_array_equal(self.rendered(), saved)
+        editor.press(editor.handles['1:tip'])
+        editor.release(QPointF(55, 75))
+        self.assertEqual(editor.records[0].connections[0][:2], (1, editor.records[1].bubble_id))
+        editor.action('duplicate')
+        self.assertFalse(editor.records[-1].connections)
+        self.assertNotEqual(editor.records[0].bubble_id, editor.records[-1].bubble_id)
+        editor.select(0)
+        editor.action('remove_tail')
+        self.assertFalse(editor.records[0].connections)
+
     def test_ctrl_drag_rect_corners(self) -> None:
         from dataclasses import replace
         from ballontranslator.ui.speech_bubbles import CORNER_KEYS, text_shape

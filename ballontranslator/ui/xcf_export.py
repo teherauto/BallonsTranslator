@@ -22,7 +22,7 @@ from ballontranslator.utils.fontformat import font_weight_from_qt
 from ballontranslator.utils.io_utils import imread
 from ballontranslator.utils.text_effects import SolidPaint, StrokeEffect
 from .misc import pixmap2ndarray
-from .speech_bubbles import geometry
+from .speech_bubbles import page_paths
 from .text_engine.item import TextBlkItem
 from .text_engine.rendering.indexing import _utf16_slice
 
@@ -231,10 +231,12 @@ def snapshot(project, page: str, canvas) -> tuple:
                     raise item.export_effect_error
                 item.geometry_controller.release_render_resources()
     scene.clear()
+    drawings = project.speech_bubbles.get(page, [])
+    paths, _ = page_paths(drawings)
     bubbles = [
-        dict(name=f"{tr('Bubble')} {index:03}", strokes=bezier_strokes(geometry(b)[0]),
+        dict(name=f"{tr('Bubble')} {index:03}", strokes=bezier_strokes(path),
              fill=b.fill, stroke=b.stroke, alpha=b.alpha, border=b.border)
-        for index, b in enumerate(project.speech_bubbles.get(page, []), 1)
+        for index, (b, path) in enumerate(zip(drawings, paths), 1) if not path.isEmpty()
     ]
     if mirrored:
         for bubble in bubbles:

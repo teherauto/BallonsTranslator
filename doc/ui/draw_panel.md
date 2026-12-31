@@ -45,6 +45,13 @@ anchors must not connect to each other, and magic wand must remain outside the
 brush-segment path. Coordinate conversion must agree between mouse events,
 keyboard-driven previews, and committed pixels at every zoom level.
 
+Speech bubble connections belong to the source tail, not the text box or a
+saved style. A tip dropped inside another body stores its page-local bubble ID
+and a normalized anchor. Resolve only on the current page. Canvas and XCF
+share the merged outer contour and paint of the earliest member in drawing
+order; individual hit areas and text flow remain independent. Verify multi-hop
+chains, moving either end, dragging a tip out, deletion/undo and project reload.
+
 The Selection Tool uses Rectangle, Lasso, and Polygon gestures owned by
 `Canvas`. Gestures produce page-local geometry; `DrawingPanel` rasterizes
 non-rectangular selections into the same cropped-mask request as rectangles.

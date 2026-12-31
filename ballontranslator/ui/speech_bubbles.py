@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from qtpy.QtCore import QPointF, QRectF, Qt, QObject, Signal
-from qtpy.QtGui import QColor, QPainterPath, QPen, QTransform
+from qtpy.QtGui import QColor, QPainterPath, QPainterPathStroker, QPen, QTransform
 from qtpy.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -182,7 +182,47 @@ def text_shape(b: SpeechBubble) -> BubbleShape:
     return BubbleShape(frame.getRect(), nodes)
 
 
-def geometry(b: SpeechBubble, scale: float = 1) -> tuple[QPainterPath, dict]:
+def connection_tip(target: SpeechBubble, x: float, y: float) -> QPointF:
+    tip = center(target) + rotate(QPointF(x * target.w, y * target.h), target.angle)
+    return tip if body_path(target).contains(tip) else center(target)
+
+
+def bridge(body: QPainterPath, c: QPointF, tip: QPointF, width: float, curve: float,
+           lightning: bool, target: SpeechBubble) -> tuple[QPainterPath, dict]:
+    """Stroke a constant-width centerline into both bodies before merging their outlines."""
+    d = tip - c
+    if d.isNull() or body.contains(tip):
+        return QPainterPath(), {'tip': tip}
+    axis = d / hypot(d.x(), d.y())
+    normal = QPointF(-axis.y(), axis.x())
+    root = c + axis * reach(body, c, axis)
+    span = tip - root
+    length = hypot(span.x(), span.y())
+    bend = normal * (curve * length / 100)
+    mid = (root + tip + bend) / 2
+    half = min(width / 2, .42 * min(target.w, target.h),
+               .9 * reach(body, c, normal), .9 * reach(body, c, -normal))
+    line = QPainterPath(c)
+    line.lineTo(root)
+    if lightning:
+        zig = normal * min(half, length * .18)
+        line.lineTo(mid - span * .14 + zig)
+        line.lineTo(mid + span * .14 - zig)
+        line.lineTo(tip)
+    else:
+        line.quadTo(mid + bend / 2, tip)
+    stroker = QPainterPathStroker()
+    stroker.setWidth(max(.01, half * 2))
+    stroker.setCapStyle(Qt.PenCapStyle.RoundCap)
+    stroker.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    controls = {'tip': tip, 'curve': mid}
+    for key, sign in (('left', -1), ('right', 1)):
+        start = c + normal * (sign * half)
+        controls[key] = start + axis * reach(body, start, axis)
+    return stroker.createStroke(line), controls
+
+
+def geometry(b: SpeechBubble, scale: float = 1, targets: dict | None = None) -> tuple[QPainterPath, dict]:
     """Intersect parallel rays with the rotated body to attach both tail edges."""
     c = center(b)
     body = body_path(b)
@@ -201,13 +241,53 @@ def geometry(b: SpeechBubble, scale: float = 1) -> tuple[QPainterPath, dict]:
     if not b.tail:
         return body, handles
     path = body
+    links = {i: (targets[uid], x, y) for i, uid, x, y in b.connections if targets and uid in targets}
     primary = (b.tx, b.ty, b.width, b.curve, b.lightning)
     for i, (x, y, width, curve, lightning) in enumerate((primary, *b.tails)):
-        tail, controls = tail_path(body, c, QPointF(x, y), width, curve, b, lightning)
+        if i in links:
+            target, u, v = links[i]
+            tail, controls = bridge(body, c, connection_tip(target, u, v), width, curve, lightning, target)
+        else:
+            tail, controls = tail_path(body, c, QPointF(x, y), width, curve, b, lightning)
         if not tail.isEmpty():
             path = path.united(tail)
         handles.update({f'{i}:{key}' if i else key: p for key, p in controls.items()})
     return path, handles
+
+
+def page_paths(records: list[SpeechBubble], previous: list[QPainterPath] | None = None,
+               changed: int = -1) -> tuple[list[QPainterPath], list[QPainterPath]]:
+    """Keep separate hit areas but paint a chain with its first member's outline and fill."""
+    targets = {b.bubble_id: b for b in records}
+    if previous is None:
+        hits = [geometry(b, targets=targets)[0] for b in records]
+    else:
+        # During a drag only this body and incoming bridges can change shape.
+        hits = previous.copy()
+        dest = records[changed].bubble_id
+        for i, b in enumerate(records):
+            if i == changed or any(link[1] == dest for link in b.connections):
+                hits[i] = geometry(b, targets=targets)[0]
+    paths = hits.copy()
+    neighbors = {uid: set() for uid in targets}
+    for b in records:
+        if b.tail:
+            for _, uid, _, _ in b.connections:
+                if uid in targets:
+                    neighbors[b.bubble_id].add(uid)
+                    neighbors[uid].add(b.bubble_id)
+    indices = {b.bubble_id: i for i, b in enumerate(records)}
+    for i, b in enumerate(records):
+        pending = list(neighbors.pop(b.bubble_id, ()))
+        while pending:
+            uid = pending.pop()
+            if uid not in neighbors:
+                continue
+            pending.extend(neighbors.pop(uid))
+            j = indices[uid]
+            paths[i] = paths[i].united(paths[j])
+            paths[j] = QPainterPath()
+    return paths, hits
 
 
 def tail_path(body: QPainterPath, c: QPointF, tip: QPointF, width: float, curve: float,
@@ -281,6 +361,10 @@ class BubbleEdit(QUndoCommand):
         self.slot = selection if selection >= 0 else editor.index
         self.old = editor.records[self.slot] if len(records) <= len(editor.records) else None
         self.new = records[self.slot] if len(records) >= len(editor.records) else None
+        self.incoming = {
+            b.bubble_id: b.connections for b in editor.records
+            if self.new is None and any(link[1] == self.old.bubble_id for link in b.connections)
+        }
         self.create = create
         self.detached = None
         self.previous = None
@@ -308,6 +392,12 @@ class BubbleEdit(QUndoCommand):
             if not offset.isNull():
                 after = transform_body(after, center(after) + offset, after.w, after.h, after.angle)
         records[self.slot:self.slot + int(before is not None)] = [] if after is None else [after]
+        for i, b in enumerate(records):
+            if b.bubble_id in self.incoming:
+                links = self.incoming[b.bubble_id]
+                if forward:
+                    links = tuple(link for link in links if link[1] != self.old.bubble_id)
+                records[i] = replace(b, connections=links)
         if records:
             project.speech_bubbles[self.page] = records
         else:
@@ -369,6 +459,8 @@ class SpeechBubbleEditor(QObject):
         self.text_touched = False
         self.moving_text = None
         self.items = []
+        self.hit_paths = []
+        self.chain_preview = False
         self.index = -1
         self.clipboard = None
         self.drag = None
@@ -409,12 +501,15 @@ class SpeechBubbleEditor(QObject):
             self.canvas.removeItem(self.items.pop())
         while len(self.items) < len(records):
             self.items.append(self.item(0))
-        for item, b in zip(self.items, records):
-            self.paint(item, b)
+        self.paint_page(records)
         self.select(index)
 
-    def paint(self, item: QGraphicsPathItem, b: SpeechBubble) -> None:
-        path, handles = geometry(b, self.canvas.scale_factor)
+    def paint_page(self, records: list[SpeechBubble], changed: int = -1) -> None:
+        paths, self.hit_paths = page_paths(records, self.hit_paths if changed >= 0 else None, changed)
+        for item, b, path in zip(self.items, records, paths):
+            self.paint(item, b, path)
+
+    def paint(self, item: QGraphicsPathItem, b: SpeechBubble, path: QPainterPath) -> None:
         color = QColor(b.fill)
         color.setAlpha(b.alpha)
         pen = QPen(QColor(b.stroke), b.border) if b.border else QPen(Qt.PenStyle.NoPen)
@@ -423,8 +518,6 @@ class SpeechBubbleEditor(QObject):
         item.setBrush(color)
         item.setPath(path)
         item.show()
-        if item is self.preview:
-            self.draw_guides(handles)
 
     def select(self, index: int) -> None:
         self.index = index
@@ -433,7 +526,8 @@ class SpeechBubbleEditor(QObject):
 
     def update_guides(self) -> None:
         self.draw_guides(
-            geometry(self.records[self.index], self.canvas.scale_factor)[1] if self.selected() else {}
+            geometry(self.records[self.index], self.canvas.scale_factor,
+                     {b.bubble_id: b for b in self.records})[1] if self.selected() else {}
         )
 
     def draw_guides(self, handles: dict) -> None:
@@ -471,6 +565,9 @@ class SpeechBubbleEditor(QObject):
             item.setPos(pos)
             self.moving_text = None
         self.preview.hide()
+        if self.chain_preview:
+            self.chain_preview = False
+            self.paint_page(self.records)
         if 0 <= self.index < len(self.items):
             self.items[self.index].show()
         self.update_guides()
@@ -517,7 +614,12 @@ class SpeechBubbleEditor(QObject):
                     moved = transform_body(b, c, b.w, b.h, b.angle)
                     self.records[i] = moved
                     if i < len(self.items):
-                        self.paint(self.items[i], moved)
+                        if any(record.connections for record in self.records):
+                            self.paint_page(self.records, i)
+                            self.update_guides()
+                        else:
+                            self.hit_paths[i] = geometry(moved)[0]
+                            self.paint(self.items[i], moved, self.hit_paths[i])
                     if item.blk.bubble_shape:
                         item.blk.bubble_shape = replace(item.blk.bubble_shape, frame=tuple(item.absBoundingRect()))
                 break
@@ -582,7 +684,7 @@ class SpeechBubbleEditor(QObject):
             return False
         if action in ('duplicate', 'paste'):
             copy = transform_body(replace(b, locked=False, text_id=''), center(b) + QPointF(12, 12), b.w, b.h, b.angle)
-            copy = replace(copy, locked=b.locked)
+            copy = replace(copy, locked=b.locked, bubble_id=uuid4().hex, connections=())
             self.commit(self.records + [copy], len(self.records))
         elif action == 'copy':
             self.clipboard = b
@@ -629,7 +731,8 @@ class SpeechBubbleEditor(QObject):
                 self.change(replace(b, tails=(*b.tails, (tip.x(), tip.y(), b.width, b.curve, b.lightning))))
                 self.tail_selected.emit(len(b.tails) + 1)
         elif action == 'remove_tail':
-            self.change(replace(b, tails=b.tails[:-1], tail=bool(b.tails)))
+            self.change(replace(b, tails=b.tails[:-1], tail=bool(b.tails),
+                                connections=tuple(link for link in b.connections if link[0] < len(b.tails))))
         elif action == 'edit':
             self.edit(b)
         else:
@@ -657,9 +760,8 @@ class SpeechBubbleEditor(QObject):
             if isinstance(op, str) and op != 'rotate':
                 self.tail_selected.emit(int(op.split(':')[0]) if ':' in op else 0)
         else:
-            self.select(
-                next((i for i in reversed(range(len(self.items))) if self.items[i].path().contains(p)), -1)
-            )
+            hits = [i for i in reversed(range(len(self.hit_paths))) if self.hit_paths[i].contains(p)]
+            self.select(next((i for i in hits if body_path(self.records[i]).contains(p)), hits[0] if hits else -1))
             op = 'move' if self.index >= 0 else 'new'
         self.drag = (op, p)
         if op == 'move':
@@ -702,6 +804,15 @@ class SpeechBubbleEditor(QObject):
                 b = replace(b, tx=x, ty=y, width=width, curve=curve, lightning=lightning, tails=())
             c = center(b)
             tip = QPointF(b.tx, b.ty)
+            tail_index = 0 if extra is None else extra + 1
+            links = original.connections
+            if op in ('left', 'right', 'curve'):
+                for index, uid, u, v in links:
+                    if index == tail_index:
+                        target = next((t for t in self.records if t.bubble_id == uid), None)
+                        if target is not None:
+                            tip = connection_tip(target, u, v)
+                            b = replace(b, tx=tip.x(), ty=tip.y())
             if self.moving_text:
                 item, pos = self.moving_text
                 item.setPos(pos + delta)
@@ -718,12 +829,18 @@ class SpeechBubbleEditor(QObject):
                     angle = (angle + 180) % 360 - 180
                 b = transform_body(b, c, b.w, b.h, angle)
             elif op == 'tip':
+                links = tuple(link for link in links if link[0] != tail_index)
+                for target in reversed(self.records):
+                    if target is not original and body_path(target).contains(p):
+                        local = rotate(p - center(target), -target.angle)
+                        links += ((tail_index, target.bubble_id, local.x() / target.w, local.y() / target.h),)
+                        break
                 b = replace(b, tx=p.x(), ty=p.y())
             elif op in ('left', 'right', 'curve'):
                 d = tip - c
                 n = QPointF(-d.y(), d.x()) / max(0.001, hypot(d.x(), d.y()))
                 if op == 'curve':
-                    base = geometry(replace(b, curve=0))[1]['curve']
+                    base = geometry(replace(b, curve=0))[1].get('curve', (c + tip) / 2)
                     curve = (
                         100
                         * QPointF.dotProduct(p - base, n)
@@ -742,8 +859,22 @@ class SpeechBubbleEditor(QObject):
                 tails = list(original.tails)
                 tails[extra] = (b.tx, b.ty, b.width, b.curve, b.lightning)
                 b = replace(original, tails=tuple(tails))
-            self.items[self.index].hide()
-        self.paint(self.preview, b)
+            if op == 'tip':
+                b = replace(b, connections=links)
+        if op != 'new' and (self.chain_preview or b.connections or original.connections or
+                            any(link[1] == b.bubble_id for t in self.records for link in t.connections)):
+            self.chain_preview = True
+            self.preview.hide()
+            records = self.records.copy()
+            records[self.index] = b
+            self.paint_page(records, self.index)
+            self.draw_guides(geometry(b, self.canvas.scale_factor, {t.bubble_id: t for t in records})[1])
+        else:
+            if op != 'new':
+                self.items[self.index].hide()
+            path, handles = geometry(b, self.canvas.scale_factor)
+            self.paint(self.preview, b, path)
+            self.draw_guides(handles)
         return b
 
     def release(self, p: QPointF) -> None:
@@ -821,7 +952,8 @@ class SpeechBubbleEditor(QObject):
                 if polar_edit:
                     axis = rotate(QPointF(1, 0), angle)
                     tip = center(body) + axis * (reach(body_path(body), center(body), axis) + length)
-                    body = replace(body, tx=tip.x(), ty=tip.y())
+                    body = replace(body, tx=tip.x(), ty=tip.y(),
+                                   connections=tuple(link for link in body.connections if link[0] != 0))
                 self.change(body)
         finally:
             dialog.deleteLater()

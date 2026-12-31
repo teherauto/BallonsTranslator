@@ -1,6 +1,7 @@
 """Page-space dialogue balloons, independent of OCR text-flow outlines."""
 
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, field, fields, replace
+from uuid import uuid4
 from math import isfinite
 import re
 
@@ -35,8 +36,25 @@ class SpeechBubble:
     lightning: bool = False
     # Clockwise vertices in the unrotated unit frame, starting at top left.
     corners: tuple = ()
+    bubble_id: str = field(default_factory=lambda: uuid4().hex)
+    # Tail index, destination ID and relative position in its unrotated frame.
+    connections: tuple = ()
 
     def __post_init__(self) -> None:
+        if not isinstance(self.bubble_id, str) or not re.fullmatch('[a-f0-9]{32}', self.bubble_id):
+            raise ValueError('invalid bubble id')
+        if not isinstance(self.connections, (tuple, list)) or len(self.connections) > 16:
+            raise ValueError('invalid connections')
+        seen = set()
+        for link in self.connections:
+            if (not isinstance(link, (tuple, list)) or len(link) != 4 or
+                    type(link[0]) is not int or not 0 <= link[0] <= 15 or link[0] in seen or
+                    not isinstance(link[1], str) or not re.fullmatch('[a-f0-9]{32}', link[1]) or
+                    link[1] == self.bubble_id or
+                    any(type(v) not in (float, int) or not -1 <= v <= 1 for v in link[2:])):
+                raise ValueError('invalid tail connection')
+            seen.add(link[0])
+        object.__setattr__(self, 'connections', tuple(map(tuple, self.connections)))
         if self.kind not in BUBBLE_KINDS:
             raise ValueError('unknown balloon type')
         if not isinstance(self.corners, (list, tuple)) or len(self.corners) not in (0, 4):
@@ -137,6 +155,7 @@ def load_speech_bubbles(data: object) -> dict:
             LOGGER.warning('Ignoring invalid speech bubbles for %s', page)
             continue
         links = set()
+        ids = set()
         for record in records:
             try:
                 if not isinstance(record, dict):
@@ -144,19 +163,29 @@ def load_speech_bubbles(data: object) -> dict:
                 if record.keys() - known:
                     LOGGER.warning('Ignoring unknown speech bubble fields for %s', page)
                 values = {k: v for k, v in record.items() if k in known}
-                extras = {k: values.pop(k) for k in ('text_id', 'tails', 'lightning', 'corners') if k in values}
+                extras = {k: values.pop(k) for k in (
+                    'text_id', 'tails', 'lightning', 'corners', 'bubble_id', 'connections'
+                ) if k in values}
                 for key, value in extras.items():
                     try:
                         SpeechBubble(**values, **{key: value})
                         if key == 'text_id' and value and value in links:
                             raise ValueError('duplicate text link')
+                        if key == 'bubble_id' and value in ids:
+                            raise ValueError('duplicate bubble id')
                         values[key] = value
                     except (TypeError, ValueError) as exc:
                         LOGGER.warning('Ignoring %s for %s: %s', key, page, exc)
                 bubble = SpeechBubble(**values)
                 links.add(bubble.text_id)
+                ids.add(bubble.bubble_id)
             except (ValueError, TypeError) as exc:
                 LOGGER.warning('Ignoring invalid speech bubble for %s: %s', page, exc)
                 continue
             result.setdefault(page, []).append(bubble)
+        for i, bubble in enumerate(result.get(page, [])):
+            valid = tuple(link for link in bubble.connections if link[1] in ids and link[0] <= len(bubble.tails))
+            if valid != bubble.connections:
+                LOGGER.warning('Ignoring missing tail destinations on %s', page)
+                result[page][i] = replace(bubble, connections=valid)
     return result
