@@ -16,7 +16,7 @@ import numpy as np
 from qtpy.QtCore import QPointF, Qt
 from qtpy.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter
 
-from .fontformat import font_weight_to_qt
+from .fontformat import coerce_font_weight, font_weight_to_qt
 from . import shared
 
 # Candidate glyphs are drawn at this size and scaled down to the page size.
@@ -38,6 +38,10 @@ class Candidate:
     face: int = 0
     synthetic_bold: bool = False
     synthetic_italic: bool = False
+
+    def __post_init__(self) -> None:
+        # Fonts state weights such as 375 or 705; Qt and projects take hundreds.
+        object.__setattr__(self, 'weight', int(coerce_font_weight(self.weight)))
 
 
 @dataclass
@@ -634,12 +638,19 @@ class FontMatcher:
         return score, size, spacing
 
     def _rows(self, sample: SourceSample, text: str, candidate: Candidate) -> List[str]:
-        metrics = QFontMetricsF(_qfont(candidate, RENDER_PX))
+        if candidate.path:  # not loaded into Qt, which would measure a substitute
+            from .font_library import file_advance
+            try:
+                measure = file_advance(candidate, RENDER_PX)
+            except (OSError, ValueError, MemoryError):
+                measure = len
+        else:
+            measure = QFontMetricsF(_qfont(candidate, RENDER_PX)).horizontalAdvance
         height = float(np.median([line.size[1] for line in sample.lines]))
         # A row set much larger holds fewer characters than its width suggests.
         widths = [line.size[0] * (height / line.size[1] if not 0.7 < line.size[1] / height < 1.35 else 1.0)
                   for line in sample.lines]
-        return split_text(text, widths, metrics.horizontalAdvance)
+        return split_text(text, widths, measure)
 
     def _refine(self, sample: SourceSample, texts: Sequence[str], group: Sequence[Candidate]):
         """Best (score, candidate, size, spacing) among the faces of a family."""

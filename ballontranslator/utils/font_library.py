@@ -116,6 +116,10 @@ def render_file(candidate: Candidate, text: str, pixel_size: int) -> Optional[np
     return _crop(ink)
 
 
+def file_advance(candidate: Candidate, pixel_size: int) -> Callable[[str], float]:
+    return _font(candidate.path, candidate.face, pixel_size).getlength
+
+
 def file_line_height(candidate: Candidate, pixel_size: int) -> float:
     return float(sum(_font(candidate.path, candidate.face, pixel_size).getmetrics()))
 

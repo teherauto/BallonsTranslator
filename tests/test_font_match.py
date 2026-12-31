@@ -24,7 +24,7 @@ from ballontranslator.utils.font_library import (
 from ballontranslator.utils.font_match import (
     Candidate, FontMatcher, Match, extract_source, lettering_features, repeated_lettering, source_regions,
 )
-from ballontranslator.utils.fontformat import FontFormat
+from ballontranslator.utils.fontformat import FontFormat, FontWeight
 from ballontranslator.utils.textblock import TextBlock
 
 
@@ -206,6 +206,16 @@ class FontMatchTests(unittest.TestCase):
             self.assertEqual(match.candidate.path, target['path'])
             self.assertLessEqual(abs(match.font_size - 26), 1)
             self.assertIs(match.alternatives[0].candidate.path, match.candidate.path)
+            # Many fonts state weights such as 375 or 705, which Qt rejects.
+            # Indexes already on disk hold these values as they are.
+            for entry in index.entries:
+                entry['weight'] = 375
+            match = LibraryMatcher(index).match_regions(
+                pixels, [[np.array(quad(40, 30, width, height))]], 0, 'HAMBURGER QUIZ')
+            self.assertEqual(match.candidate.weight, 400)
+            blk = TextBlock(lines=[quad(40, 30, width, height)])
+            apply_match(blk, match)
+            self.assertEqual(int(FontWeight(blk.fontformat.font_weight)), 400)
             os.remove(target['path'])
             build_index(index_dir, [library])
             self.assertNotIn(target['path'], [e['path'] for e in FontIndex.load(index_dir).entries])
