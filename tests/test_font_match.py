@@ -1,0 +1,110 @@
+import os
+import unittest
+from unittest.mock import patch
+
+os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+
+import numpy as np
+from qtpy.QtCore import QPointF
+from qtpy.QtGui import QColor, QFont, QFontInfo, QImage, QPainter
+from qtpy.QtWidgets import QApplication
+
+from ballontranslator.ui.font_match_action import apply_match, fit_box, missing_style_formats
+from ballontranslator.utils.font_match import (
+    Candidate, FontMatcher, Match, extract_source, source_regions,
+)
+from ballontranslator.utils.fontformat import FontFormat
+from ballontranslator.utils.textblock import TextBlock
+
+
+def quad(x: int, y: int, w: int, h: int) -> list:
+    return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
+
+
+def page(text: str, family: str, size: int, italic: bool = False) -> tuple:
+    """Draw black lettering in a framed white bubble; return page and ink quad."""
+    image = QImage(420, 100, QImage.Format.Format_RGB888)
+    image.fill(QColor(90, 90, 90))
+    painter = QPainter(image)
+    painter.fillRect(20, 20, 380, 60, QColor(0, 0, 0))
+    painter.fillRect(23, 23, 374, 54, QColor(255, 255, 255))
+    font = QFont(family)
+    font.setPixelSize(size)
+    font.setItalic(italic)
+    painter.setFont(font)
+    painter.setPen(QColor(0, 0, 0))
+    painter.drawText(QPointF(40, 60), text)
+    painter.end()
+    bits = image.constBits()
+    if hasattr(bits, 'setsize'):
+        bits.setsize(image.sizeInBytes())
+    pixels = np.frombuffer(bits, np.uint8, image.sizeInBytes()).reshape(100, image.bytesPerLine())
+    pixels = pixels[:, :420 * 3].reshape(100, 420, 3).copy()
+    ys, xs = np.nonzero(pixels[30:72, 30:390, 0] < 128)
+    box = quad(30 + int(xs.min()), 30 + int(ys.min()), int(np.ptp(xs)) + 1, int(np.ptp(ys)) + 1)
+    return pixels, box
+
+
+class FontMatchTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.app = QApplication.instance() or QApplication([])
+        cls.family = QFontInfo(QFont()).family()
+
+    def test_stale_lines_fall_back_to_the_box(self):
+        regions = source_regions([quad(500, 500, 40, 10)], [0, 0, 40, 10])
+        self.assertEqual(len(regions), 1)
+        self.assertEqual(regions[0][0].tolist(), quad(0, 0, 40, 10))
+
+    def test_enlarged_box_is_only_a_second_choice(self):
+        regions = source_regions([quad(2, 10, 96, 12)], [0, 0, 100, 60])
+        self.assertEqual(len(regions), 2)
+        self.assertEqual(regions[0][0].tolist(), quad(2, 10, 96, 12))
+
+    def test_bubble_frame_is_not_part_of_the_lettering(self):
+        image, box = page('HELLO THERE', self.family, 24)
+        sample = extract_source(image, [np.array(box)])
+        self.assertIsNotNone(sample)
+        self.assertEqual(len(sample.lines), 1)
+        self.assertEqual(sample.color, [0, 0, 0])
+        width = box[1][0] - box[0][0]
+        self.assertLessEqual(abs(sample.lines[0].size[0] - width), 2)
+
+    def test_matcher_recovers_size_and_slant(self):
+        image, box = page('THE QUICK BROWN FOX', self.family, 24, italic=True)
+        matcher = FontMatcher([[Candidate(self.family, self.family, 400, False),
+                                Candidate(self.family, self.family, 400, True)]])
+        match = matcher.match_regions(image, [[np.array(box)]], 0, 'THE QUICK BROWN FOX')
+        self.assertIsNotNone(match)
+        self.assertTrue(match.candidate.italic)
+        self.assertLessEqual(abs(match.font_size - 24), 1)
+
+    def test_apply_and_fit_keep_size_and_centre(self):
+        blk = TextBlock([100, 100, 200, 130], _bounding_rect=[100, 100, 100, 30],
+                        translation='egy jóval hosszabb magyar fordítás, amely több sort kér')
+        blk.rich_text = '<p>old</p>'
+        match = Match(Candidate(self.family, self.family, 700, False), 0.9, 18.0, 1.0, 1.2, 1,
+                      [0, 0, 0], None, 0.0)
+        apply_match(blk, match)
+        fit_box(blk)
+        x, y, width, height = blk.bounding_rect()
+        self.assertEqual(blk.font_size, 18.0)
+        self.assertEqual(blk._detected_font_size, 18.0)
+        self.assertEqual(blk.rich_text, '')
+        self.assertGreater(height, 30)
+        self.assertAlmostEqual(x + width / 2, 150, delta=1)
+        self.assertAlmostEqual(y + height / 2, 115, delta=1)
+
+    def test_only_new_families_get_a_style(self):
+        existing = [FontFormat(font_family='Comic A', font_size=12)]
+        found = [FontFormat(font_family='Comic A', font_size=30, italic=True),
+                 FontFormat(font_family='Comic B', font_size=18),
+                 FontFormat(font_family='Comic B', font_size=40, font_weight=700)]
+        with patch('ballontranslator.utils.shared.FONT_REGISTRY', None):
+            created = missing_style_formats(found, existing)
+        self.assertEqual([(s._style_name, s.font_size) for s in created], [('Comic B', 18)])
+        self.assertEqual(len(existing), 1)
+
+
+if __name__ == '__main__':
+    unittest.main()

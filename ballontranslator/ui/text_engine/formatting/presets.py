@@ -376,6 +376,14 @@ class TextStylePresetPanel(PanelArea):
         save_text_styles()
         return textstylelabel
 
+    def add_style(self, fontfmt: FontFormat) -> None:
+        """Append a named style and persist the list."""
+        self._add_style_label(fontfmt)
+        text_styles.append(fontfmt)
+        save_text_styles()
+        self.updateNewBtnVisibility()
+        self.resizeToContent()
+
     def resizeToContent(self):
         TEXTSTYLEAREA_MAXH = 200
         self.setFixedHeight(min(TEXTSTYLEAREA_MAXH, self.flayout.heightForWidth(self.width())))

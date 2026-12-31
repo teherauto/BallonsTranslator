@@ -34,6 +34,7 @@ from ballontranslator.utils.config import (
 )
 from ballontranslator.utils.proj_imgtrans import ProjImgTrans
 from .canvas import Canvas
+from .font_match_action import FontMatchController
 from .configpanel import ConfigPanel
 from .module_manager import ModuleManager
 from .text_engine.editing.widgets import SourceTextEdit, TransTextEdit
@@ -1172,6 +1173,10 @@ class MainWindow(mainwindow_cls):
         self.titleBar.font_exclusion_trigger.connect(
             self.configPanel.show_font_exclusion_dialog
         )
+        self.font_match = FontMatchController(self)
+        self.titleBar.match_font_selection_trigger.connect(self.font_match.recognise_selection)
+        self.titleBar.match_font_document_trigger.connect(self.font_match.recognise_document)
+        self.canvas.match_font.connect(self.font_match.recognise_selection)
 
         shortcutA = QShortcut(QKeySequence("A"), self)
         shortcutA.activated.connect(self.shortcutBefore)

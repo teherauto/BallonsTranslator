@@ -421,6 +421,10 @@
         <source>inpaint</source>
         <translation>Belefestés</translation>
     </message>
+    <message>
+        <source>Recognise Font</source>
+        <translation>Betűtípus felismerése</translation>
+    </message>
 </context>
 <context>
     <name>ColorPickerLabel</name>
@@ -6824,6 +6828,14 @@ Véglegesítés: Kattintson duplán, kattintson az első csúcsra vagy nyomja me
         <source>Drawing Board </source>
         <translation>Rajztábla</translation>
     </message>
+    <message>
+        <source>Recognise Font (Selected Boxes)</source>
+        <translation>Betűtípus felismerése (kijelölt dobozok)</translation>
+    </message>
+    <message>
+        <source>Recognise Font (Whole Document)</source>
+        <translation>Betűtípus felismerése (teljes dokumentum)</translation>
+    </message>
 </context>
 <context>
     <name>TorchInstallHelperDialog</name>
@@ -7714,6 +7726,61 @@ Véglegesítés: Kattintson duplán, kattintson az első csúcsra vagy nyomja me
     <message>
         <source>Pin tip to page</source>
         <translation>Farok végpontjának rögzítése az oldalon</translation>
+    </message>
+</context>
+<context>
+    <name>FontMatchController</name>
+    <message>
+        <source>Font Recognition</source>
+        <translation>Betűtípus-felismerés</translation>
+    </message>
+    <message>
+        <source>Open a project first.</source>
+        <translation>Először nyiss meg egy projektet.</translation>
+    </message>
+    <message>
+        <source>Wait for the current run to finish, or stop it.</source>
+        <translation>Várd meg a futó folyamat végét, vagy állítsd le.</translation>
+    </message>
+    <message>
+        <source>Select one or more text boxes first.</source>
+        <translation>Először jelölj ki egy vagy több szövegdobozt.</translation>
+    </message>
+    <message>
+        <source>No horizontal text boxes with recognised source text were found.</source>
+        <translation>Nincs olyan vízszintes szövegdoboz, amelynek lenne felismert forrásszövege.</translation>
+    </message>
+    <message>
+        <source>Cancelling...</source>
+        <translation>Megszakítás...</translation>
+    </message>
+    <message>
+        <source>Recognising fonts...</source>
+        <translation>Betűtípusok felismerése...</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Mégse</translation>
+    </message>
+    <message>
+        <source>Fonts recognised: {0} of {1} text boxes.</source>
+        <translation>Felismert betűtípus: {1} szövegdobozból {0}.</translation>
+    </message>
+    <message>
+        <source>Recognition was cancelled.</source>
+        <translation>A felismerés megszakítva.</translation>
+    </message>
+    <message>
+        <source>Skipped (vertical or without source text): {0}</source>
+        <translation>Kihagyva (függőleges vagy nincs forrásszöveg): {0}</translation>
+    </message>
+    <message>
+        <source>New text styles: {0}</source>
+        <translation>Új szövegstílusok: {0}</translation>
+    </message>
+    <message>
+        <source>Uncertain results, please check: {0}</source>
+        <translation>Bizonytalan találatok, érdemes ellenőrizni: {0}</translation>
     </message>
 </context>
 </TS>

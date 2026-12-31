@@ -448,6 +448,11 @@ class TitleBar(Widget):
         self.path_reorder_action.setCheckable(True)
         self.path_reorder_trigger = self.path_reorder_action.triggered
 
+        matchSelectionAction = QAction(self.tr('Recognise Font (Selected Boxes)'), self)
+        self.match_font_selection_trigger = matchSelectionAction.triggered
+        matchDocumentAction = QAction(self.tr('Recognise Font (Whole Document)'), self)
+        self.match_font_document_trigger = matchDocumentAction.triggered
+
         fontExclusionAction = QAction(self.tr('Font Exclusion'), self)
         self.font_exclusion_trigger = fontExclusionAction.triggered
         
@@ -455,6 +460,9 @@ class TitleBar(Widget):
         toolsMenu.addAction(mergeToolAction)
         toolsMenu.addAction(psBridgeAction)
         toolsMenu.addAction(self.path_reorder_action)
+        toolsMenu.addSeparator()
+        toolsMenu.addAction(matchSelectionAction)
+        toolsMenu.addAction(matchDocumentAction)
         toolsMenu.addSeparator()
         toolsMenu.addAction(fontExclusionAction)
         self.toolsToolBtn.setMenu(toolsMenu)

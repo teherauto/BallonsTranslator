@@ -27,6 +27,14 @@ From the folder menu, export the current page or all pages. Batch export creates
 - **Fonts:** the exporter checks the selected face's family, style, full and PostScript names. It tolerates unambiguous spacing, hyphen and underscore differences. Fonts are not embedded. Keep licensed copies and make them available to GIMP.
 - **Limits:** this is a one-way export. The bubble and text are not linked in GIMP. Editable text is unrotated, with the angle in the layer name. A hidden image preserves the rendered translation, including rotation and effects. Previously flattened strokes cannot be separated reliably.
 
+### Recognise the original font
+
+Select one or more text boxes and choose **Recognise Font** from the canvas menu, or use **Tools** for the selection or the whole document. The lettering on the source page is compared with your installed and custom fonts, using the OCR text. Font, size, weight, italic, letter and line spacing, alignment and colour are applied to the box, which is resized around its centre to fit the translation at that size. A text style is added for each newly found font family; existing styles stay unchanged.
+
+- Fonts excluded under **Font Exclusion** and fonts without the needed characters are not proposed. Vertical text is skipped.
+- Very short lettering, sound effects and busy backgrounds can be matched wrongly. The summary lists the pages with uncertain results.
+- Mixed formatting inside a box becomes one style. There is no undo. Other pages' result images are updated when you render them again: press **F5**, choose **Render** and tick **Render without update text style**.
+
 ### Editing and reliability
 
 At zero glyph slant, horizontal text now accounts for ink extending beyond the usual bounds so accents are not clipped. Lasso boundaries remain in effect when editing detected regions. Drawing controls and saved settings were adjusted for the combined tools. Hungarian labels and regression tests cover the new workflows, including an optional GIMP reopen-and-edit test.
@@ -55,6 +63,14 @@ A mappaikon menüjéből az aktuális oldalt vagy a teljes projektet exportálha
 - **Rétegek:** a fordítás szerkeszthető szövegrétegekre kerül, a buborékokhoz vektoros útvonalak tartoznak. A rajzok, radírozások, retusálások és maszkok külön csoportokba kerülnek, amennyiben a projekt még külön tárolja őket. Az eredeti kép is megmarad.
 - **Betűtípusok:** az exportáló a családnév, a stílus, a teljes név és a PostScript-név alapján keres. Egyértelmű találatnál a szóköz, kötőjel és aláhúzás eltéréseit is kezeli. A betűkészletek nem ágyazódnak be, ezért a licencüknek megfelelően őrizd meg és tedd őket elérhetővé a GIMP számára.
 - **Korlátok:** az export egyirányú. A buborék és a szöveg kapcsolata nem él tovább a GIMP-ben. A szerkeszthető szöveg forgatás nélkül kerül át, a szög a réteg nevében szerepel. A forgatást és az effektusokat rejtett képréteg őrzi. A korábban összeolvasztott ecsetvonások nem választhatók szét megbízhatóan. [Részletes XCF-útmutató](doc/ui/xcf_export.hu.md)
+
+### Eredeti betűtípus felismerése
+
+Jelölj ki egy vagy több szövegdobozt, és válaszd a vászon helyi menüjében a **Betűtípus felismerése** pontot, vagy az **Eszközök** menüből indítsd a kijelölésre vagy a teljes dokumentumra. A program a forrásoldal feliratát a telepített és egyéni betűtípusokkal veti össze az OCR szövege alapján. A doboz megkapja a betűtípust, méretet, vastagságot, döntést, betű- és sorközt, igazítást és színt, majd a közepe körül átméreteződik, hogy a fordítás ezzel a mérettel elférjen benne. Minden újonnan talált betűcsaládhoz új szövegstílus készül, a meglévők nem változnak.
+
+- A **Betűtípus kizárás** listáján szereplő és a szükséges karaktereket nem tartalmazó betűtípusok nem jönnek szóba. A függőleges szöveg kimarad.
+- A nagyon rövid feliratoknál, hangutánzó szavaknál és zsúfolt háttérnél téves lehet a találat. Az összegzés felsorolja a bizonytalan oldalakat.
+- A dobozon belüli vegyes formázás egységes lesz. Visszavonás nincs. A többi oldal eredményképe az újrarendereléskor frissül: **F5**, **Render**, a **Renderelés szövegstílus frissítése nélkül** bejelölésével.
 
 ### Szerkesztés és megbízhatóság
 
