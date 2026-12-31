@@ -2589,7 +2589,7 @@ class MainWindow(mainwindow_cls):
             if suffix == '':
                 savep = savep + '.json'
             else:
-                savep = savep.replace(suffix, '.json')
+                savep = savep[:-len(suffix)] + '.json'
         oldp = pcfg.text_styles_path
         try:
             pcfg.text_styles_path = savep

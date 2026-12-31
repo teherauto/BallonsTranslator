@@ -1532,13 +1532,24 @@ class TextBlkItem(QGraphicsTextItem):
         # Annotation restoration writes several formats per paragraph. Keep
         # layout and geometry signals live, but do not rasterize each step.
         self.repainting = True
+        # Each of those writes would otherwise rebuild the whole layout. Lay
+        # the text out once, after the document is complete.
+        layout = self.layout
+        relayout = layout is not None and layout.relayout_on_changed
+        if relayout:
+            layout.relayout_on_changed = False
         try:
-            load_rich_text_html(
-                self.document(),
-                html,
-                letter_spacing_fallback=self.fontformat.letter_spacing,
-                vertical=self.fontformat.vertical,
-            )
+            try:
+                load_rich_text_html(
+                    self.document(),
+                    html,
+                    letter_spacing_fallback=self.fontformat.letter_spacing,
+                    vertical=self.fontformat.vertical,
+                )
+            finally:
+                if relayout:
+                    layout.relayout_on_changed = True
+                    layout.reLayoutEverything()
         finally:
             self.block_change_signal = block_change_signal
             self.repainting = was_repainting

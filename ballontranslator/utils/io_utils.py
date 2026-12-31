@@ -1,4 +1,4 @@
-import json, os, sys, time, io
+import json, os, sys, time, io, uuid
 import os.path as osp
 from pathlib import Path
 from typing import List, Union
@@ -199,13 +199,35 @@ def imread(imgpath, read_type=cv2.IMREAD_COLOR, max_retry_limit=5, retry_interva
     return img
 
 
+def _write_atomically(path, write) -> None:
+    """Write through a temporary file so an interrupted save keeps the old file."""
+    # Short and without an image extension, so project scans never pick it up.
+    tmp_path = osp.join(osp.dirname(path), f'.{uuid.uuid4().hex[:12]}.tmp')
+    try:
+        with open(tmp_path, 'wb') as f:
+            write(f)
+        for attempt in range(5):
+            try:
+                os.replace(tmp_path, path)
+                break
+            except PermissionError:
+                # Windows: a virus scanner or viewer may briefly hold the file.
+                if attempt == 4:
+                    raise
+                time.sleep(0.1 * (attempt + 1))
+    finally:
+        if osp.exists(tmp_path):
+            os.remove(tmp_path)
+
+
 def imwrite(img_path, img, ext='.png', quality=100, jxl_encode_effort=3):
     # cv2 writing is faster than PIL
     suffix = Path(img_path).suffix
     ext = ext.lower()
     assert ext in IMG_EXT
+    # Only the file name's extension changes, never a matching folder name.
     if suffix != '':
-        img_path = img_path.replace(suffix, ext)
+        img_path = img_path[:-len(suffix)] + ext
     else:
         img_path += ext
 
@@ -226,7 +248,9 @@ def imwrite(img_path, img, ext='.png', quality=100, jxl_encode_effort=3):
         # jxl_encode_effort: https://github.com/Isotr0py/pillow-jpegxl-plugin/issues/23
         # higher values theoretically produce smaller files at the expense of time, 3 seems to strike a balance
         lossless = quality > 99 # quality=100, lossless=False seems to result in larger file compared with lossless=True
-        Image.fromarray(img).save(img_path, quality=quality, lossless=lossless, effort=jxl_encode_effort)
+        image = Image.fromarray(img)
+        _write_atomically(img_path, lambda f: image.save(
+            f, format='JXL', quality=quality, lossless=lossless, effort=jxl_encode_effort))
         return
     else:
         if len(img.shape) == 3:
@@ -234,7 +258,8 @@ def imwrite(img_path, img, ext='.png', quality=100, jxl_encode_effort=3):
                 img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
             elif img.shape[-1] == 4:
                 img = cv2.cvtColor(img, cv2.COLOR_RGBA2BGRA)
-        cv2.imencode(ext, img, encode_param)[1].tofile(img_path)
+        encoded = cv2.imencode(ext, img, encode_param)[1]
+        _write_atomically(img_path, lambda f: f.write(encoded))
 
 
 def show_img_by_dict(imgdicts):
