@@ -1637,7 +1637,10 @@ class Canvas(QGraphicsScene):
             if self.drawMode() and self.image_edit_mode == ImageEditMode.ShapeFillTool:
                 if self.balloons.active():
                     if btn == Qt.MouseButton.LeftButton:
-                        self.balloons.press(self.baseLayer.mapFromScene(event.scenePos()))
+                        self.balloons.press(
+                            self.baseLayer.mapFromScene(event.scenePos()),
+                            bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier),
+                        )
                     elif btn == Qt.MouseButton.RightButton:
                         self.balloons.clear()
                     event.accept()

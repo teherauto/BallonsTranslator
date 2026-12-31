@@ -33,10 +33,29 @@ class SpeechBubble:
     # Additional page-space tips: x, y, width, bend, lightning. V2 omitted the last flag.
     tails: tuple = ()
     lightning: bool = False
+    # Clockwise vertices in the unrotated unit frame, starting at top left.
+    corners: tuple = ()
 
     def __post_init__(self) -> None:
         if self.kind not in BUBBLE_KINDS:
             raise ValueError('unknown balloon type')
+        if not isinstance(self.corners, (list, tuple)) or len(self.corners) not in (0, 4):
+            raise ValueError('invalid corner list')
+        if self.corners:
+            if any(not isinstance(p, (list, tuple)) or len(p) != 2 or
+                   any(type(v) not in (float, int) or not 0 <= v <= 1 for v in p)
+                   for p in self.corners):
+                raise ValueError('invalid corner coordinates')
+            points = tuple(map(tuple, self.corners))
+            # Tail rays need an interior origin and a convex boundary.
+            for i, (x, y) in enumerate(points):
+                u, v = points[i - 1]
+                for a, b in (points[i - 2], (.5, .5)):
+                    if (x - u) * (b - v) - (y - v) * (a - u) < .001:
+                        raise ValueError('invalid quadrilateral')
+            object.__setattr__(self, 'corners', points)
+        else:
+            object.__setattr__(self, 'corners', ())
         if not isinstance(self.text_id, str) or self.text_id and not re.fullmatch('[a-f0-9]{32}', self.text_id):
             raise ValueError('invalid text link')
         if not isinstance(self.tails, (list, tuple)) or len(self.tails) > 15:
@@ -119,7 +138,7 @@ def load_speech_bubbles(data: object) -> dict:
                 if record.keys() - known:
                     LOGGER.warning('Ignoring unknown speech bubble fields for %s', page)
                 values = {k: v for k, v in record.items() if k in known}
-                extras = {k: values.pop(k) for k in ('text_id', 'tails', 'lightning') if k in values}
+                extras = {k: values.pop(k) for k in ('text_id', 'tails', 'lightning', 'corners') if k in values}
                 for key, value in extras.items():
                     try:
                         SpeechBubble(**values, **{key: value})

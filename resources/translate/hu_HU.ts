@@ -7247,8 +7247,8 @@ Véglegesítés: Kattintson duplán, kattintson az első csúcsra vagy nyomja me
         <translation>Törlés</translation>
     </message>
     <message>
-        <source>Drag to draw. Click a bubble to edit. Orange handles: tail and rotation. Right click to deselect.</source>
-        <translation>Húzással rajzolhat, kattintással kijelölhet egy buborékot. A narancssárga pontokkal a farok és a forgatás állítható. Jobb kattintásra megszűnik a kijelölés.</translation>
+        <source>Drag to draw. Click a bubble to edit. Ctrl+drag a rectangle corner to move it independently. Orange handles: tail and rotation. Right click to deselect.</source>
+        <translation>Húzással rajzolhat, kattintással kijelölhet egy buborékot. A Ctrl nyomva tartásával külön mozgathatja a téglalap sarkait. A narancssárga pontokkal a farok és a forgatás állítható. Jobb kattintásra megszűnik a kijelölés.</translation>
     </message>
     <message>
         <location filename="../../ballontranslator/ui/drawingpanel.py" line="476"/>

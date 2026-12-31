@@ -93,6 +93,39 @@ class ShapeFillTests(unittest.TestCase):
     def rendered(self) -> np.ndarray:
         return pixmap2ndarray(self.canvas.render_result_img())
 
+    def test_ctrl_drag_rect_corners(self) -> None:
+        from dataclasses import replace
+        from ballontranslator.ui.speech_bubbles import CORNER_KEYS, text_shape
+        from ballontranslator.utils.speech_bubble import load_speech_bubbles
+        combo = self.panel.shapePanel.shapeCombobox
+        combo.setCurrentIndex(combo.findData('speech_rect'))
+        editor = self.canvas.balloons
+        self.drag(QPointF(15, 15), QPointF(75, 55))
+        editor.change(replace(editor.records[0], radius=0, angle=15, tail=False))
+        view = self.canvas.gv
+        for key in CORNER_KEYS:
+            before = editor.records[0]
+            old = editor.handles.copy()
+            start = view.mapFromScene(self.canvas.baseLayer.mapToScene(old[key]))
+            end = start + QPointF(key[1] * 5, key[0] * 3).toPoint()
+            QTest.mousePress(view.viewport(), Qt.MouseButton.LeftButton,
+                             Qt.KeyboardModifier.ControlModifier, start)
+            QTest.mouseRelease(view.viewport(), Qt.MouseButton.LeftButton, pos=end)
+            after = editor.records[0]
+            self.assertTrue(after.corners)
+            self.assertEqual(len(text_shape(after).nodes), 4)
+            for corner in CORNER_KEYS:
+                expected = old[corner] + (QPointF(end - start) if corner == key else QPointF())
+                self.assertLess((editor.handles[corner] - expected).manhattanLength(), .001)
+            self.canvas.undo()
+            self.assertEqual(editor.records[0], before)
+            self.canvas.redo()
+            self.assertEqual(editor.records[0], after)
+        record = json.loads(json.dumps(asdict(after)))
+        self.assertEqual(load_speech_bubbles({'p': [record]})['p'], [after])
+        record['corners'] = [[0, 0], [1, 1], [0, 1], [1, 0]]
+        self.assertEqual(load_speech_bubbles({'p': [record]})['p'], [replace(after, corners=())])
+
     def test_balloon_geometry_history_and_export(self) -> None:
         editor = self.canvas.balloons
         panel = self.panel.shapePanel
@@ -220,14 +253,28 @@ class ShapeFillTests(unittest.TestCase):
         self.assertEqual(editor.records[0].border, 0)
 
     def test_balloon_page_round_trip_and_copy(self) -> None:
+        self.check_balloon_round_trip('speech_ellipse')
+
+    def test_skewed_balloon_page_round_trip_and_copy(self) -> None:
+        self.check_balloon_round_trip('speech_rect')
+
+    def check_balloon_round_trip(self, kind: str) -> None:
         with TemporaryDirectory() as directory:
             for name in ('a.png', 'b.png'):
                 Image.fromarray(self.project.img_array).save(Path(directory) / name)
             self.project.load(directory)
             self.canvas.updateCanvas()
-            self.panel.shapePanel.shapeCombobox.setCurrentIndex(2)
+            combo = self.panel.shapePanel.shapeCombobox
+            combo.setCurrentIndex(combo.findData(kind))
             editor = self.canvas.balloons
             self.drag(QPointF(10, 20), QPointF(80, 60))
+            if kind == 'speech_rect':
+                editor.press(editor.handles[1, 1], ctrl=True)
+                editor.release(QPointF(74, 50))
+                self.assertTrue(editor.records[0].corners)
+                for key in ('left', 'right'):
+                    p = editor.handles[key]
+                    self.assertAlmostEqual(p.y(), 60 - (p.x() - 10) * 10 / 64, places=3)
             editor.action('copy')
             editor.action('duplicate')
             self.assertEqual(len(editor.records), 2)

@@ -64,6 +64,46 @@ def transform_body(b: SpeechBubble, c: QPointF, w: float, h: float, angle: float
     return replace(body, tx=tip.x(), ty=tip.y(), tails=tuple(tails))
 
 
+CORNER_KEYS = ((-1, -1), (1, -1), (1, 1), (-1, 1))
+UNIT_RECT = ((0, 0), (1, 0), (1, 1), (0, 1))
+
+
+def move_corner(b: SpeechBubble, index: int, delta: QPointF) -> SpeechBubble:
+    """Refit the local frame without moving the other three page-space vertices."""
+    points = [QPointF(x * b.w, y * b.h) for x, y in b.corners or UNIT_RECT]
+    points[index] += rotate(delta, -b.angle)
+    xs, ys = zip(*((p.x(), p.y()) for p in points))
+    left, top = min(xs), min(ys)
+    w, h = max(xs) - left, max(ys) - top
+    if min(w, h) < 8:
+        return b
+    corners = tuple(((x - left) / w, (y - top) / h) for x, y in zip(xs, ys))
+    c = center(b) + rotate(QPointF(left + (w - b.w) / 2, top + (h - b.h) / 2), b.angle)
+    try:
+        return replace(b, x=c.x() - w / 2, y=c.y() - h / 2, w=w, h=h,
+                       corners=() if corners == UNIT_RECT else corners)
+    except ValueError:
+        return b  # Reject a crossed or collapsed preview.
+
+
+def quad_path(corners: tuple, w: float, h: float, radius: float) -> QPainterPath:
+    points = [QPointF(x * w, y * h) for x, y in corners]
+    path = QPainterPath()
+    for i, p in enumerate(points):
+        incoming, outgoing = points[i - 1] - p, points[(i + 1) % 4] - p
+        a, d = hypot(incoming.x(), incoming.y()), hypot(outgoing.x(), outgoing.y())
+        r = min(radius, a / 2, d / 2)
+        start = p + incoming * (r / a)
+        if i:
+            path.lineTo(start)
+        else:
+            path.moveTo(start)
+        if r:
+            path.quadTo(p, p + outgoing * (r / d))
+    path.closeSubpath()
+    return path
+
+
 def body_path(b: SpeechBubble) -> QPainterPath:
     c = center(b)
     body = QPainterPath()
@@ -85,6 +125,8 @@ def body_path(b: SpeechBubble) -> QPainterPath:
                 body.lineTo(point(i + .5, 1 if i % 2 else .92))
                 body.lineTo(point(i + 1, inner))
         body.closeSubpath()
+    elif b.corners:
+        body = quad_path(b.corners, b.w, b.h, b.radius).translated(b.x, b.y)
     else:
         radius = min(b.radius, b.w / 2, b.h / 2)
         body.addRoundedRect(rect, radius, radius)
@@ -114,9 +156,12 @@ def text_shape(b: SpeechBubble) -> BubbleShape:
     unit = QRectF(0, 0, 1, 1)
     if b.kind == 'speech_rect':
         radius = min(max(0, b.radius - (b.w - w) / 2), w / 2, h / 2)
-        if not radius:
+        if b.corners:
+            path = QTransform.fromScale(1 / w, 1 / h).map(quad_path(b.corners, w, h, radius))
+        elif not radius:
             return BubbleShape.rectangle(frame.getRect())
-        path.addRoundedRect(unit, radius / w, radius / h)
+        else:
+            path.addRoundedRect(unit, radius / w, radius / h)
     else:
         path.addEllipse(unit)
     points = [path.elementAt(i) for i in range(path.elementCount())]
@@ -147,7 +192,12 @@ def geometry(b: SpeechBubble, scale: float = 1) -> tuple[QPainterPath, dict]:
         for j in (-1, 0, 1)
         if i or j
     }
-    handles['rotate'] = c + rotate(QPointF(0, -b.h / 2 - 24 / scale), b.angle)
+    if b.kind == 'speech_rect' and b.corners:
+        for key, (x, y) in zip(CORNER_KEYS, b.corners):
+            handles[key] = c + rotate(QPointF((x - .5) * b.w, (y - .5) * b.h), b.angle)
+        for i, key in enumerate(((0, -1), (1, 0), (0, 1), (-1, 0))):
+            handles[key] = (handles[CORNER_KEYS[i]] + handles[CORNER_KEYS[(i + 1) % 4]]) / 2
+    handles['rotate'] = handles[0, -1] + rotate(QPointF(0, -24 / scale), b.angle)
     if not b.tail:
         return body, handles
     path = body
@@ -170,6 +220,9 @@ def tail_path(body: QPainterPath, c: QPointF, tip: QPointF, width: float, curve:
     normal = QPointF(-axis.y(), axis.x())
     limit = {'speech_shout': .35, 'speech_thought': .43}.get(b.kind, .46)
     half = min(width / 2, min(b.w, b.h) * limit)
+    if b.kind == 'speech_rect' and b.corners:
+        # Both parallel rays must start inside even when a side tilts inward.
+        half = min(half, .98 * reach(body, c, normal), .98 * reach(body, c, -normal))
 
     def edge(offset: float) -> QPointF:
         start = c + normal * offset
@@ -235,7 +288,7 @@ class BubbleEdit(QUndoCommand):
         if self.paired and self.old and self.old.text_id == self.new.text_id:
             # Changing a tail or paint alone must not reset manual text formatting.
             self.paired = any(getattr(self.new, k) != getattr(self.old, k)
-                              for k in ('x', 'y', 'w', 'h', 'angle', 'kind', 'radius', 'border'))
+                              for k in ('x', 'y', 'w', 'h', 'angle', 'kind', 'radius', 'border', 'corners'))
         if self.paired and not create:
             item = editor.linked(self.new)
             if item is not None:
@@ -586,12 +639,14 @@ class SpeechBubbleEditor(QObject):
             border=cfg.shape_border_width if cfg.shape_border_enabled else 0,
         )
 
-    def press(self, p: QPointF) -> None:
+    def press(self, p: QPointF, ctrl: bool = False) -> None:
         if self.drag is not None:
             return
         hits = [(p - v).manhattanLength() for v in self.handles.values()]
         if hits and min(hits) < 9 / self.canvas.scale_factor:
             op = list(self.handles)[hits.index(min(hits))]
+            if ctrl and op in CORNER_KEYS and self.records[self.index].kind == 'speech_rect':
+                op = CORNER_KEYS.index(op)
             if isinstance(op, str) and op != 'rotate':
                 self.tail_selected.emit(int(op.split(':')[0]) if ':' in op else 0)
         else:
@@ -645,10 +700,16 @@ class SpeechBubbleEditor(QObject):
                 item.setPos(pos + delta)
             if delta.isNull():
                 return original
-            if op == 'move':
+            if isinstance(op, int):
+                b = move_corner(b, op, delta)
+            elif op == 'move':
                 b = transform_body(b, c + delta, b.w, b.h, b.angle)
             elif op == 'rotate':
-                b = transform_body(b, c, b.w, b.h, degrees(atan2(p.x() - c.x(), c.y() - p.y())))
+                angle = degrees(atan2(p.x() - c.x(), c.y() - p.y()))
+                if b.kind == 'speech_rect' and b.corners:
+                    angle += b.angle - degrees(atan2(start.x() - c.x(), c.y() - start.y()))
+                    angle = (angle + 180) % 360 - 180
+                b = transform_body(b, c, b.w, b.h, angle)
             elif op == 'tip':
                 b = replace(b, tx=p.x(), ty=p.y())
             elif op in ('left', 'right', 'curve'):
