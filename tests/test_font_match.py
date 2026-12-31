@@ -178,6 +178,20 @@ class FontMatchTests(unittest.TestCase):
         self.assertEqual([(s._style_name, s.font_size) for s in created], [('Comic B', 18)])
         self.assertEqual(len(existing), 1)
 
+    def test_scenery_behind_lettering_and_bottom_dots(self):
+        # One detector polygon with a generous margin over a busy background.
+        image = np.zeros((120, 320, 3), np.uint8)
+        image[40:70, 40:200] = 0
+        for x in range(50, 170, 20):
+            image[40:62, x:x + 8] = 255
+            image[66:72, x:x + 8] = 255  # dots below a gap, as in "!!!"
+        clean = extract_source(image, [np.array(quad(46, 36, 140, 40))])
+        image[20:90, 130:150][image[20:90, 130:150] == 0] = 60  # a faint beam
+        image[64:80, 205:215] = 165  # a dimmer bright spot beside the text
+        busy = extract_source(image, [np.array(quad(46, 36, 170, 46))])
+        self.assertEqual([line.size for line in clean.lines], [(108, 32)])
+        self.assertEqual([line.size for line in busy.lines], [(108, 32)])
+
     def test_library_index_finds_the_face_and_resumes(self):
         files = [p for p in list_fonts(system_font_dirs())
                  if re.search(r'(DejaVuSans|DejaVuSerif|DejaVuSansMono|LiberationSerif-Regular)\.ttf$|'
@@ -206,6 +220,9 @@ class FontMatchTests(unittest.TestCase):
             self.assertEqual(match.candidate.path, target['path'])
             self.assertLessEqual(abs(match.font_size - 26), 1)
             self.assertIs(match.alternatives[0].candidate.path, match.candidate.path)
+            # A regular file alone must still be tried as bold italic.
+            styles = {(c.weight >= 600, c.italic) for c in face_group(dict(target, weight=400, italic=False))}
+            self.assertEqual(styles, {(False, False), (False, True), (True, False), (True, True)})
             # Many fonts state weights such as 375 or 705, which Qt rejects.
             # Indexes already on disk hold these values as they are.
             for entry in index.entries:

@@ -247,6 +247,25 @@ def _frame_lines(mask: np.ndarray, row_height: float) -> np.ndarray:
     return found
 
 
+def _drop_scenery(alpha: np.ndarray) -> None:
+    """Erase what shows through from behind the lettering, in place.
+
+    >>> alpha = np.float32([[1, .9, .3, 0, .3, 0, .6, .6]])
+    >>> _drop_scenery(alpha)
+    >>> alpha.astype(float).round(1).tolist()
+    [[1.0, 0.9, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0]]
+    """
+    count, labels = cv2.connectedComponents((alpha > 0.5).astype(np.uint8))
+    letters = np.zeros(alpha.shape, np.uint8)
+    for label in range(1, count):
+        blob = labels == label
+        # Every letter reaches the full lettering colour somewhere.
+        if np.percentile(alpha[blob], 90) >= 0.8:
+            letters[blob] = 1
+    # Faint values are only kept as the soft edge of a letter.
+    alpha[cv2.dilate(letters, np.ones((3, 3), np.uint8)) == 0] = 0
+
+
 def extract_source(image: np.ndarray, quads: Sequence, angle: float = 0.0) -> Optional[SourceSample]:
     """Separate the glyphs of an RGB page inside the detected line polygons.
 
@@ -336,6 +355,7 @@ def extract_source(image: np.ndarray, quads: Sequence, angle: float = 0.0) -> Op
         frames[top:bottom, left:right] = False
     alpha[frames] = 0
     alpha[~wide] = 0
+    _drop_scenery(alpha)
 
     if len(boxes) > 1:
         regions = boxes
@@ -343,7 +363,9 @@ def extract_source(image: np.ndarray, quads: Sequence, angle: float = 0.0) -> Op
         left, top, right, bottom, side = boxes[0]
         # A single polygon may hold several rows; rows outside it are noise.
         inner_top, inner_bottom = np.min(polys[0][:, 1]) - 1, np.max(polys[0][:, 1]) + 1
-        regions = [(left, top + a, right, top + b, side)
+        # Leave a blank row around each band: _row() treats ink on the very
+        # edge as scenery, which would cost "!!!" its dots.
+        regions = [(left, max(top + a - 1, top), right, min(top + b + 1, bottom), side)
                    for a, b in _bands(alpha[top:bottom, left + side:right - side] > 0.5)
                    if inner_top <= top + (a + b) / 2 <= inner_bottom]
 
@@ -652,6 +674,10 @@ class FontMatcher:
                   for line in sample.lines]
         return split_text(text, widths, measure)
 
+    def _probes(self, group: Sequence[Candidate]) -> Sequence[Candidate]:
+        """Faces of a family that decide whether it deserves a closer look."""
+        return group[:1]
+
     def _refine(self, sample: SourceSample, texts: Sequence[str], group: Sequence[Candidate]):
         """Best (score, candidate, size, spacing) among the faces of a family."""
         best = None
@@ -729,18 +755,18 @@ class FontMatcher:
             for group in self.families:
                 if self.cancelled():
                     return None
-                candidate = group[0]
-                if candidate in tested or not self._covers(candidate, source):
+                if group[0] in tested or not self._covers(group[0], source):
                     continue
                 score = None
-                for text in texts[:2]:
-                    rows = self._rows(sample, text, candidate)
-                    count = min(len(rows), len(sample.lines))
-                    # One medium row is representative and cheap.
-                    index = sorted(range(count), key=lambda i: sample.lines[i].size[0])[count // 2]
-                    result = self._evaluate(sample, rows, candidate, [index])
-                    if result and (score is None or result[0] > score):
-                        score = result[0]
+                for candidate in self._probes(group):
+                    for text in texts[:2]:
+                        rows = self._rows(sample, text, candidate)
+                        count = min(len(rows), len(sample.lines))
+                        # One medium row is representative and cheap.
+                        index = sorted(range(count), key=lambda i: sample.lines[i].size[0])[count // 2]
+                        result = self._evaluate(sample, rows, candidate, [index])
+                        if result and (score is None or result[0] > score):
+                            score = result[0]
                 if score is not None:
                     ranked.append((score, group))
             ranked.sort(key=lambda item: -item[0])

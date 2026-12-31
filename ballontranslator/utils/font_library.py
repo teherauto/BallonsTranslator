@@ -445,6 +445,9 @@ def face_group(entry: dict) -> List[Candidate]:
     if bold:
         group.append(Candidate(base.family, base.family, 700, base.italic, base.path, base.face,
                                synthetic_bold=True))
+    if bold and not entry['italic']:  # shouted words are often both
+        group.append(Candidate(base.family, base.family, 700, True, base.path, base.face,
+                               synthetic_bold=True, synthetic_italic=True))
     return group
 
 
@@ -466,6 +469,11 @@ class LibraryMatcher(FontMatcher):
         self.preferred = list(preferred)
         self._winners: Dict[str, List[Candidate]] = {}
         self._offsets: Dict[Tuple[str, int], float] = {}
+
+    def _probes(self, group):
+        # The last variant is the boldest and most slanted one. Probing only
+        # the upright regular would drop the right family for shouted words.
+        return group if len(group) < 2 else (group[0], group[-1])
 
     def _refine(self, sample: SourceSample, texts, group):
         result = super()._refine(sample, texts, group)
