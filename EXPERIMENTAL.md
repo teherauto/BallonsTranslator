@@ -16,7 +16,9 @@ The **Mirror** switch beside the bottom sliders toggles just the current page. S
 
 - **Shape Fill:** choose an ellipse, rectangle, thought or shout bubble. Drag to create it, then move or resize it later. The project stores the editable geometry for each page.
 - **Tails:** adjust the tip, width, length, angle and bend. Pin the tips while moving the body, add more tails or switch an individual tail to lightning without redrawing the bubble.
-- **Text:** create a text box inside the bubble or link an existing one. Move them together and fit the text to the body, excluding the tails. Save reusable presets under My Styles.
+- **Corners:** hold **Ctrl** and drag a corner of a rectangular bubble to move it on its own, so it can follow a slanted panel or caption box.
+- **Connected bubbles:** drop an orange tail tip inside another bubble to join them. A chain shares the outline and fill of its earliest drawn member, on the page and in the XCF export; each bubble keeps its own text. Drag the tip out to disconnect.
+- **Text:** create a text box inside the bubble or link an existing one. Move them together and fit the text to the body, excluding the tails. Save reusable presets under My Styles and apply one from the **Load style** list. Presets keep the shape of dragged corners.
 - **Paint preview:** use the separate translation opacity slider to position bubbles around translated text. It affects the preview, not the exported text.
 
 ### Archive pages in GIMP
@@ -42,6 +44,10 @@ Select one or more text boxes and choose **Recognise Font** from the canvas menu
 
 At zero glyph slant, horizontal text now accounts for ink extending beyond the usual bounds so accents are not clipped. Lasso boundaries remain in effect when editing detected regions. Drawing controls and saved settings were adjusted for the combined tools. Hungarian labels and regression tests cover the new workflows, including an optional GIMP reopen-and-edit test.
 
+**Faster page switching.** Saved text is now laid out once per box instead of after every formatting step. On a 96-page test project, switching pages with saving dropped from about 550 ms to about 260 ms; without saving the gain is smaller. Times depend on the computer and project. A vertical box with ruby text that is too small for its content may auto-enlarge to a slightly different width than before.
+
+**Safer saving.** Images are written to a temporary file first, so an interrupted save keeps the previous file. Changing the extension no longer alters a folder name containing the same text, for images or exported text styles. A failed project save reports the file path and the cause instead of dumping the whole project.
+
 ## Magyar
 
 **Kiindulópont:** az [eredeti v1.5.28 kiadás](https://github.com/dmMaze/BallonsTranslator/commit/116e188f8bf262fabba8f2b3fc86e490c31f29f7). A fork [dev ágán](https://github.com/teherauto/BallonsTranslator/compare/116e188f8bf262fabba8f2b3fc86e490c31f29f7...e71e0af882cf1db84e9f9fcfd13e9fb74f8f4b19) már elérhető volt a karakterenkénti körvonal torzított betűknél is, valamint a nagybetűs, kisbetűs és mondatkezdő nagybetűs átalakítás. Az [experimental ág](https://github.com/teherauto/BallonsTranslator/compare/e71e0af882cf1db84e9f9fcfd13e9fb74f8f4b19...experimental) ezen felül az alábbi fejlesztéseket és [21 közösségi PR](#pr) módosításait tartalmazza.
@@ -56,7 +62,9 @@ Az alsó csúszkák melletti **Tükrözés** kapcsoló csak az aktuális oldalra
 
 - **Alakzat rajzolása:** válassz elliptikus, téglalap alakú, gondolat- vagy kiabálásbuborékot. Húzással rajzolhatod meg, később pedig áthelyezheted és átméretezheted. A projekt oldalanként tárolja a szerkeszthető alakzatokat.
 - **Farkak:** állítható a csúcs helye, a szélesség, a hossz, a szög és a görbület. A csúcsok a buboréktest mozgatásakor rögzíthetők. Több farok is hozzáadható, és bármelyik külön villám alakúra váltható.
-- **Szöveg:** létrehozhatsz új szövegdobozt a buborékon belül, vagy hozzárendelhetsz egy meglévőt. Együtt mozgathatod őket, a szöveget pedig a buboréktesthez tördelheted. A farkak nem számítanak bele a szövegterületbe. A saját stílusok későbbre elmenthetők.
+- **Sarkok:** a **Ctrl** nyomva tartásával a téglalap alakú buborék sarkai külön húzhatók, így a buborék ferde panelhez vagy feliratdobozhoz igazítható.
+- **Összekötött buborékok:** ha a farok narancssárga végpontját egy másik buborékba húzod, a kettő összekapcsolódik. A lánc a legkorábban rajzolt tagjának körvonalát és kitöltését kapja az oldalon és az XCF-exportban is, a szöveg viszont buborékonként külön marad. A végpont kihúzásával bontható.
+- **Szöveg:** létrehozhatsz új szövegdobozt a buborékon belül, vagy hozzárendelhetsz egy meglévőt. Együtt mozgathatod őket, a szöveget pedig a buboréktesthez tördelheted. A farkak nem számítanak bele a szövegterületbe. A saját stílusok elmenthetők, és a **Stílus betöltése** listából alkalmazhatók. Az elmozgatott sarkok alakját is megőrzik.
 - **Rajzolási előnézet:** a fordítás átlátszóságát külön csúszkával állíthatod, így a szöveg köré rajzolhatod a buborékot. Ez nem módosítja az exportált szöveg átlátszóságát.
 
 ### Archiválás GIMP-ben
@@ -81,6 +89,10 @@ Jelölj ki egy vagy több szövegdobozt, és válaszd a vászon helyi menüjébe
 ### Szerkesztés és megbízhatóság
 
 A vízszintes szövegdoboz 0°-os karakterdőlésnél is figyelembe veszi a betűk tényleges helyigényét, így az ékezetek nem vágódnak le. A felismert területek szerkesztésekor megmarad a lasszó határa. Az egyesített rajzeszközök vezérlői és mentett beállításai is javultak. Az új funkciókhoz magyar feliratok és automatizált tesztek készültek, köztük egy külön bekapcsolható GIMP-es visszanyitási és szerkesztési próba.
+
+**Gyorsabb oldalváltás.** A mentett szöveget a program dobozonként már csak egyszer tördeli, nem minden formázási lépés után. Egy 96 oldalas próbaprojekten a mentéssel járó oldalváltás kb. 550 ms-ról kb. 260 ms-ra csökkent, mentés nélkül a nyereség kisebb. Az idők géptől és projekttől függnek. Ha egy rubyt tartalmazó függőleges dobozba nem fér be a szöveg, az automatikus megnövelés a korábbitól kissé eltérő szélességet adhat.
+
+**Biztonságosabb mentés.** A képek előbb ideiglenes fájlba kerülnek, így megszakított mentésnél megmarad a korábbi fájl. A kiterjesztés cseréje már nem módosítja az azonos karaktersort tartalmazó mappanevet sem a képeknél, sem a szövegstílusok exportálásakor. Sikertelen projektmentéskor a hibaüzenet a teljes projekt tartalma helyett a fájl útvonalát és az okot írja ki.
 
 ## PR
 

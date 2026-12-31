@@ -9,11 +9,13 @@
 | English: what changed? | Magyar: mi változott? |
 | --- | --- |
 | **Left-to-right manga:** mirror the artwork and move text boxes to the opposite side without flipping letters. Choose it when running the translation or use the bottom switch per page. | **Manga balról jobbra:** a rajz tükröződik, a szövegdobozok átkerülnek a túloldalra, a betűk olvashatók maradnak. Fordításkor vagy oldalanként az alsó kapcsolóval állítható. |
-| **Speech bubbles:** ellipse, rectangle, thought and shout shapes, multiple tails, lightning tips, saved styles and text fitting. | **Szövegbuborékok:** ellipszis, téglalap, gondolat- és kiabálásbuborék, több farok, villámforma, menthető stílusok és szövegigazítás. |
+| **Speech bubbles:** ellipse, rectangle, thought and shout shapes, multiple tails, lightning tips, movable corners, connected bubbles, saved styles and text fitting. | **Szövegbuborékok:** ellipszis, téglalap, gondolat- és kiabálásbuborék, több farok, villámforma, mozgatható sarkok, összeköthető buborékok, menthető stílusok és szövegigazítás. |
 | **GIMP export:** one page or the whole project, with editable text, bubble paths, masks and improved font matching. | **GIMP-export:** egy oldal vagy a teljes projekt, szerkeszthető szöveggel, buborékútvonalakkal, maszkokkal és pontosabb betűtípus-felismeréssel. |
 | **Drawing:** translation opacity in paint mode, lasso and polygon selections, live mask painting and individual region editing. | **Rajzolás:** a fordítás átlátszósága rajzolás közben, lasszó, sokszög, élő maszkelőnézet és külön szerkeszthető területek. |
 | **Text:** accent clipping fix, word wrapping, duplicate and paste in place. The fork also includes per-character outlines and case conversion. | **Szöveg:** javított ékezetmegjelenítés, szóhatáros tördelés, másolati példány és beillesztés az eredeti helyre. A fork karakterenkénti körvonalat és kis- és nagybetűs átalakítást is kínál. |
 | **Workspace and processing:** side-by-side original, remembered panel widths, screentone preservation, detection and OCR fixes, clearer errors and localization updates. | **Felület és feldolgozás:** eredeti oldal a szerkesztett mellett, megjegyzett panelszélességek, raszterminta megőrzése, felismerési javítások, érthetőbb hibajelzések és frissített fordítások. |
+| **Font recognition:** find the source lettering's font, including in a large font folder, and apply it to the translation. | **Betűtípus-felismerés:** az eredeti felirat betűtípusának megkeresése, akár nagy betűtípus-mappában, és alkalmazása a fordításra. |
+| **Speed and safety:** faster page switching and safer saving. | **Sebesség és biztonság:** gyorsabb oldalváltás és biztonságosabb mentés. |
 
 ---
 
