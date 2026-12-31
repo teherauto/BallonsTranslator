@@ -7779,8 +7779,8 @@ Véglegesítés: Kattintson duplán, kattintson az első csúcsra vagy nyomja me
         <translation>Új szövegstílusok: {0}</translation>
     </message>
     <message>
-        <source>Uncertain results, please check: {0}</source>
-        <translation>Bizonytalan találatok, érdemes ellenőrizni: {0}</translation>
+        <source>Uncertain matches left unchanged: {0}</source>
+        <translation>Bizonytalan találatok, a formázás változatlan maradt: {0}</translation>
     </message>
 </context>
 </TS>

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from itertools import groupby
 import math
 import os.path as osp
 import re
@@ -16,7 +17,10 @@ from qtpy.QtWidgets import QMessageBox, QProgressDialog, QWidget
 from ..utils import config as C
 from ..utils import shared
 from ..utils.config import pcfg
-from ..utils.font_match import CONFIDENT, Candidate, FontMatcher, Match, source_regions
+from ..utils.font_match import (
+    CONFIDENT, Candidate, FontMatcher, Match, extract_source, lettering_features,
+    repeated_lettering, source_regions,
+)
 from ..utils.font_registry import normalize_key
 from ..utils.fontformat import FontFormat, LineSpacingType, TextTransformStack, VerticalAlignment
 from ..utils.io_utils import imread
@@ -169,21 +173,75 @@ class FontMatchThread(QThread):
 
     def run(self) -> None:
         matcher = FontMatcher(self.families, self.isInterruptionRequested)
-        image_path, image = None, None
-        for index, job in enumerate(self.jobs):
+        done = 0
+        for path, page in groupby(self.jobs, key=lambda job: job.image_path):
             if self.isInterruptionRequested():
                 return
-            self.progressed.emit(index)
+            jobs = list(page)
             try:
-                if job.image_path != image_path:
-                    image_path, image = job.image_path, imread(job.image_path)
+                image = imread(path)
+                self._match_page(matcher, image, jobs, done)
+            except Exception:
+                LOGGER.exception(f'Font recognition failed on {path}')
+            done += len(jobs)
+
+    def _match_page(self, matcher, image, jobs, done):
+        samples = []
+        for job in jobs:
+            if self.isInterruptionRequested():
+                return
+            try:
                 blk = job.blk
                 regions = source_regions(blk.lines, blk.bounding_rect(), blk.angle)
-                job.match = matcher.match_regions(
-                    image, regions, blk.angle, ' '.join(blk.text), blk.translation)
+                sample = extract_source(image, regions[0], blk.angle)
+                if sample is None:
+                    job.match = matcher.match_regions(image, regions[1:], blk.angle, blk.get_text(), blk.translation)
+                    done += 1
+                else:
+                    samples.append((job, sample, lettering_features(sample), regions[1:]))
             except Exception:
                 LOGGER.exception(f'Font recognition failed on {job.image_path}')
 
+        # The richest reference goes first. Compare each member directly to
+        # that reference, never chain weak links between different typefaces.
+        groups = []
+        for entry in sorted(samples, key=lambda e: -len(e[2])):
+            if self.isInterruptionRequested():
+                return
+            for group in groups:
+                if repeated_lettering(entry[2], group[0][2]):
+                    group.append(entry)
+                    break
+            else:
+                groups.append([entry])
+
+        for group in groups:
+            # A Hungarian accent in one bubble must not cause a random switch
+            # of typeface for that bubble alone.
+            needed = ''.join(sorted(set(''.join(
+                j.blk.translation or j.blk.get_text() for j, _, _, _ in group))))
+            # Medium-length samples give enough evidence without paying the
+            # cost of testing a long paragraph against every installed face.
+            for job, sample, _, fallback in sorted(group, key=lambda e: abs(len(e[2]) - 25)):
+                if self.isInterruptionRequested():
+                    return
+                self.progressed.emit(done)
+                try:
+                    match = matcher.match(sample, job.blk.get_text(), needed)
+                    if len(group) == 1 and fallback and (not match or match.score < CONFIDENT):
+                        alt = matcher.match_regions(image, fallback, job.blk.angle, job.blk.get_text(), needed)
+                        if alt and (not match or alt.score > match.score):
+                            match = alt
+                except Exception:
+                    LOGGER.exception(f'Font recognition failed on {job.image_path}')
+                    continue
+                job.match = match
+                if match and match.score >= CONFIDENT:
+                    for member, source, _, _ in group:
+                        member.match = matcher.format_sample(
+                            source, match.candidate, match.score, match.font_size, match.letter_spacing)
+                    break
+            done += len(group)
 
 class FontMatchController(QObject):
     """Run recognition for the selected blocks or the whole project."""
@@ -270,21 +328,21 @@ class FontMatchController(QObject):
         self.dialog = None
         thread.deleteLater()
         # Blocks finished before cancelling keep their result.
-        matched = [job for job in thread.jobs if job.match is not None]
+        matched = [job for job in thread.jobs if job.match is not None and job.match.score >= CONFIDENT]
         created = self._apply(matched) if matched else []
 
         total = len(thread.jobs)
         lines = [self.tr('Fonts recognised: {0} of {1} text boxes.').format(len(matched), total)]
         doubtful = {}
-        for job in matched:
-            if job.match.score < CONFIDENT:
+        for job in thread.jobs:
+            if job.match is not None and job.match.score < CONFIDENT:
                 page = osp.basename(job.image_path)
                 doubtful[page] = doubtful.get(page, 0) + 1
         if doubtful:
             pages = ', '.join(f'{page} ({count})' for page, count in list(doubtful.items())[:8])
             if len(doubtful) > 8:
                 pages += ', ...'
-            lines.append(self.tr('Uncertain results, please check: {0}').format(pages))
+            lines.append(self.tr('Uncertain matches left unchanged: {0}').format(pages))
         if cancelled:
             lines.append(self.tr('Recognition was cancelled.'))
         if self.skipped:
@@ -303,9 +361,7 @@ class FontMatchController(QObject):
             if blk.translation.strip() and not blk.bubble_layout:
                 fit_box(blk)
 
-        # A guess is applied for review but does not earn a style of its own.
-        confident = [job.blk.fontformat for job in jobs if job.match.score >= CONFIDENT]
-        created = missing_style_formats(confident, C.text_styles)
+        created = missing_style_formats([job.blk.fontformat for job in jobs], C.text_styles)
         panel = window.textPanel.formatpanel.textstyle_panel
         for style in created:
             panel.add_style(style)

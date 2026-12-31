@@ -110,7 +110,11 @@ def source_regions(lines: Sequence, box: Sequence[float], angle: float = 0.0) ->
     low, high = points.min(axis=0), points.max(axis=0)
     overlap = np.minimum(high, corners.max(axis=0)) - np.maximum(low, corners.min(axis=0))
     area = float(np.prod(np.maximum(high - low, 1)))
-    if np.prod(np.maximum(overlap, 0)) / area < 0.5:
+    # A translated frame may be narrower, or shifted vertically after fitting.
+    # Keep nearby OCR rows, but reject polygons left behind by a copied box.
+    offset = np.abs((low + high) / 2 - corners.mean(axis=0))
+    if (np.prod(np.maximum(overlap, 0)) / area < 0.5
+            and np.any(offset > np.maximum(high - low, [w, h]) * [0.55, 1.1])):
         return [[corners]]
     if not angle and len(polys) == 1 and h > (high[1] - low[1]) * 2.2 and w >= (high[0] - low[0]) * 0.9:
         return [polys, [corners]]
@@ -507,7 +511,7 @@ def split_text(text: str, widths: Sequence[float], measure: Callable[[str], floa
     scale = sum(widths) / total
     best: Dict[Tuple[int, int], Tuple[float, int]] = {(0, 0): (0.0, 0)}
     for row in range(1, rows + 1):
-        for end in range(row, len(words) - (rows - row) + 1):
+        for end in ([len(words)] if row == rows else range(row, len(words) - (rows - row) + 1)):
             options = []
             for start in range(row - 1, end):
                 if (row - 1, start) not in best:
@@ -524,6 +528,45 @@ def split_text(text: str, widths: Sequence[float], measure: Callable[[str], floa
     return result[::-1]
 
 
+def lettering_features(sample: SourceSample) -> np.ndarray:
+    """Small, contrast-normalized source glyphs, independent of OCR spelling."""
+    glyphs = []
+    for line in sample.lines:
+        _, labels, stats, _ = cv2.connectedComponentsWithStats((line.ink > .7).astype(np.uint8))
+        for i, (x, y, w, h, area) in enumerate(stats[1:], 1):
+            if h < 7 or h < line.size[1] * .4 or not .32 < w / h < 1.65 or area < 12:
+                continue
+            crop = line.ink[y:y+h, x:x+w] * (labels[y:y+h, x:x+w] == i)
+            glyph = cv2.resize(crop, (12, 12), interpolation=cv2.INTER_LINEAR).ravel()
+            glyph -= glyph.mean()
+            norm = np.linalg.norm(glyph)
+            if norm > 1:
+                glyphs.append(np.r_[w, h, glyph / norm])
+            if len(glyphs) >= 96:
+                break
+        if len(glyphs) >= 96:
+            break
+    return np.asarray(glyphs, np.float32).reshape(-1, 146)
+
+
+def repeated_lettering(a: np.ndarray, b: np.ndarray) -> bool:
+    """Require several distinct, closely matching shapes at the same size."""
+    if len(a) > len(b):
+        a, b = b, a
+    if len(a) < 4:
+        return False
+    similarity = a[:, 2:] @ b[:, 2:].T
+    dims = np.abs(a[:, None, :2] - b[None, :, :2])
+    similarity[(dims > 1.5).any(axis=2)] = 0
+    good = similarity.max(axis=1) >= .85
+    # Repeating a single glyph (e.g. "AAAA!") is not independent evidence.
+    distinct = []
+    for glyph in a[good, 2:]:
+        if all(glyph @ other < .8 for other in distinct):
+            distinct.append(glyph)
+    return good.mean() >= .45 and len(distinct) >= 4
+
+
 class FontMatcher:
     """Search candidates; remember winners so repeated lettering stays fast."""
 
@@ -532,7 +575,8 @@ class FontMatcher:
         # One group per family, the plain face first.
         self.families = [list(group) for group in families if group]
         self.cancelled = cancelled
-        self._known: Dict[str, float] = {}
+        self._known: Dict[Candidate, int] = {}
+        self._groups = {group[0]: group for group in self.families}
         self._coverage: Dict[Tuple[str, str], bool] = {}
         self._renders: Dict[Tuple[Candidate, str], Optional[np.ndarray]] = {}
 
@@ -617,26 +661,32 @@ class FontMatcher:
         bare = ' '.join(w for w in source.split() if any(c.isalnum() for c in w)) or source
         texts = list(dict.fromkeys((source.upper(), source, bare.upper())))
         needed = translation or source
-        usable = [group for group in self.families
-                  if self._covers(group[0], needed) and self._covers(group[0], source)]
-
+        self._renders.clear()
         best = None
-        # Lettering repeats across pages: accept a previous winner that fits
-        # about as well as before without searching every installed font.
-        for group in usable:
-            known = self._known.get(group[0].family)
-            if known is None:
+        winner = None
+        tested = set()
+        # Check only successful families first, before probing the entire
+        # system for glyph coverage. Refit size, weight and slant per block.
+        for key in sorted(self._known, key=self._known.get, reverse=True)[:5]:
+            if self.cancelled():
+                return None
+            tested.add(key)
+            if not self._covers(key, needed) or not self._covers(key, source):
                 continue
-            result = self._refine(sample, texts, group)
-            if result and result[0] >= max(0.82, known - 0.02) and (best is None or result[0] > best[0]):
-                best = result
+            result = self._refine(sample, texts, self._groups[key])
+            if result and (best is None or result[0] > best[0]):
+                best, winner = result, key
+                if best[0] >= 0.82:
+                    break
 
-        if best is None:
+        if best is None or best[0] < CONFIDENT:
             ranked = []
-            for group in usable:
+            for group in self.families:
                 if self.cancelled():
                     return None
                 candidate = group[0]
+                if candidate in tested or not self._covers(candidate, needed) or not self._covers(candidate, source):
+                    continue
                 score = None
                 for text in texts[:2]:
                     rows = self._rows(sample, text, candidate)
@@ -654,14 +704,20 @@ class FontMatcher:
                     return None
                 result = self._refine(sample, texts, group)
                 if result and (best is None or result[0] > best[0]):
-                    best = result
+                    best, winner = result, group[0]
         if best is None:
             return None
 
         self._renders.clear()
         score, candidate, size, spacing = best
-        self._known[candidate.family] = max(score, self._known.get(candidate.family, 0.0))
-        size = float(round(size))
+        if score >= CONFIDENT:
+            self._known[winner] = self._known.get(winner, 0) + 1
+        return self.format_sample(sample, candidate, score, size, spacing)
+
+    @staticmethod
+    def format_sample(sample, candidate, score, size, spacing):
+        """Share lettering, but never copy another block's colour or layout."""
+        size = max(1., float(round(size)))
         line_spacing, alignment = None, None
         if len(sample.lines) > 1:
             tops = [line.top for line in sample.lines]

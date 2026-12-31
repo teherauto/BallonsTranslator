@@ -1,6 +1,6 @@
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
@@ -9,12 +9,14 @@ from qtpy.QtCore import QPointF
 from qtpy.QtGui import QColor, QFont, QFontInfo, QImage, QPainter
 from qtpy.QtWidgets import QApplication
 
-from ballontranslator.ui.font_match_action import apply_match, fit_box, font_candidates, missing_style_formats
+from ballontranslator.ui.font_match_action import (
+    FontMatchJob, FontMatchThread, apply_match, fit_box, font_candidates, missing_style_formats,
+)
 from ballontranslator.utils import shared
 from ballontranslator.utils.config import pcfg
 from ballontranslator.utils.font_registry import FontEntry, FontRegistry
 from ballontranslator.utils.font_match import (
-    Candidate, FontMatcher, Match, extract_source, source_regions,
+    Candidate, FontMatcher, Match, extract_source, lettering_features, repeated_lettering, source_regions,
 )
 from ballontranslator.utils.fontformat import FontFormat
 from ballontranslator.utils.textblock import TextBlock
@@ -78,6 +80,48 @@ class FontMatchTests(unittest.TestCase):
         regions = source_regions([quad(500, 500, 40, 10)], [0, 0, 40, 10])
         self.assertEqual(len(regions), 1)
         self.assertEqual(regions[0][0].tolist(), quad(0, 0, 40, 10))
+
+    def test_nearby_translated_frame_keeps_original_rows(self):
+        lines = [quad(100, 200, 220, 15), quad(105, 220, 210, 15)]
+        self.assertEqual(len(source_regions(lines, [110, 173, 190, 36])[0]), 2)
+
+    def test_repeat_checks_winner_before_probing_other_fonts(self):
+        image, box = page('HELLO THERE', self.family, 24)
+        sample = extract_source(image, [np.array(box)])
+        winning = Candidate(self.family, self.family)
+        other = Candidate('Other', 'Other')
+        matcher = FontMatcher([[winning], [other]])
+        matcher._covers = Mock(side_effect=lambda candidate, text: candidate == winning)
+        first = matcher.match(sample, 'HELLO THERE')
+        self.assertGreater(first.score, .6)
+        matcher._covers.reset_mock()
+        matcher.match(sample, 'HELLO THERE')
+        self.assertEqual({call.args[0] for call in matcher._covers.call_args_list}, {winning})
+        matcher._covers.reset_mock()
+        matcher._refine = Mock(return_value=(.3, winning, 24, 1))
+        matcher.match(sample, 'HELLO THERE')
+        self.assertIn(other, {call.args[0] for call in matcher._covers.call_args_list})
+        self.assertEqual(matcher._known[winning], 2)
+
+    def test_same_lettering_one_search_with_combined_translation_coverage(self):
+        image, box = page('HELLO THERE', self.family, 24)
+        jobs = [FontMatchJob('a', TextBlock([20, 20, 400, 80], lines=[box],
+                            text=['HELLO THERE'], translation=t)) for t in ('ő', 'ű')]
+        matcher = FontMatcher([[Candidate(self.family, self.family)]])
+        matcher.match = Mock(return_value=Match(Candidate(self.family, self.family), .9, 24, 1,
+                                                None, None, [0, 0, 0], None, 0))
+        FontMatchThread(jobs, [], None)._match_page(matcher, image, jobs, 0)
+        matcher.match.assert_called_once()
+        self.assertEqual(set(matcher.match.call_args.args[2]), {'ő', 'ű'})
+        self.assertTrue(all(j.match.font_size == 24 for j in jobs))
+
+    def test_different_sizes_and_repeated_single_glyph_are_not_pooled(self):
+        def features(text, size):
+            image, box = page(text, self.family, size)
+            return lettering_features(extract_source(image, [np.array(box)]))
+        self.assertFalse(repeated_lettering(features('HELLO THERE', 24), features('HELLO THERE', 35)))
+        same = features('AAAAAAA', 24)
+        self.assertFalse(repeated_lettering(same, same))
 
     def test_enlarged_box_is_only_a_second_choice(self):
         regions = source_regions([quad(2, 10, 96, 12)], [0, 0, 100, 60])

@@ -32,7 +32,8 @@ From the folder menu, export the current page or all pages. Batch export creates
 Select one or more text boxes and choose **Recognise Font** from the canvas menu, or use **Tools** for the selection or the whole document. The lettering on the source page is compared with your installed and custom fonts, using the OCR text. Font, size, weight, italic, letter and line spacing, alignment and colour are applied to the box, which is resized around its centre to fit the translation at that size. A text style is added for each newly found font family; existing styles stay unchanged.
 
 - Fonts excluded under **Font Exclusion** and fonts without the needed characters are not proposed. Vertical text is skipped.
-- Very short lettering, sound effects and busy backgrounds can be matched wrongly. The summary lists the pages with uncertain results.
+- Boxes on the same page with matching source glyphs at the same size share a font search. The program checks the characters needed by all their translations, but measures colour and alignment separately. It tries successful families first on subsequent searches in the same run.
+- Weak matches leave the existing formatting intact and are listed in the summary. Short captions, effects and noisy artwork can still mislead the matcher.
 - Mixed formatting inside a box becomes one style. There is no undo. Other pages' result images are updated when you render them again: press **F5**, choose **Render** and tick **Render without update text style**.
 
 ### Editing and reliability
@@ -69,7 +70,8 @@ A mappaikon menüjéből az aktuális oldalt vagy a teljes projektet exportálha
 Jelölj ki egy vagy több szövegdobozt, és válaszd a vászon helyi menüjében a **Betűtípus felismerése** pontot, vagy az **Eszközök** menüből indítsd a kijelölésre vagy a teljes dokumentumra. A program a forrásoldal feliratát a telepített és egyéni betűtípusokkal veti össze az OCR szövege alapján. A doboz megkapja a betűtípust, méretet, vastagságot, döntést, betű- és sorközt, igazítást és színt, majd a közepe körül átméreteződik, hogy a fordítás ezzel a mérettel elférjen benne. Minden újonnan talált betűcsaládhoz új szövegstílus készül, a meglévők nem változnak.
 
 - A **Betűtípus kizárás** listáján szereplő és a szükséges karaktereket nem tartalmazó betűtípusok nem jönnek szóba. A függőleges szöveg kimarad.
-- A nagyon rövid feliratoknál, hangutánzó szavaknál és zsúfolt háttérnél téves lehet a találat. Az összegzés felsorolja a bizonytalan oldalakat.
+- Az egy oldalon ismétlődő, azonos méretű és alakú betűk alapján a program közösen keres betűtípust a hasonló dobozokhoz. Az összes érintett fordítás karaktereit ellenőrzi, a színt és az igazítást külön méri. Ugyanazon futtatás alatt a következő kereséseknél a már bevált betűcsaládokkal kezd.
+- Gyenge találatnál megmarad a korábbi formázás, és az összegzés jelzi az érintett oldalakat. Rövid feliratoknál, hangutánzó szavaknál és zsúfolt háttérnél előfordulhat téves felismerés.
 - A dobozon belüli vegyes formázás egységes lesz. Visszavonás nincs. A többi oldal eredményképe az újrarendereléskor frissül: **F5**, **Render**, a **Renderelés szövegstílus frissítése nélkül** bejelölésével.
 
 ### Szerkesztés és megbízhatóság
