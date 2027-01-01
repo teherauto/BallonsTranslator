@@ -1,5 +1,7 @@
 import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 
@@ -35,11 +37,14 @@ class _FakeSpellCheckManager:
         self.available_calls += 1
         return True
 
-    def is_correct(self, word: str) -> bool:
+    def default_language(self, source):
+        return 'en_US' if source else 'hu_HU'
+
+    def is_correct(self, word: str, locale) -> bool:
         self.checked.append(word)
         return self.correct
 
-    def get_suggestions(self, _word: str):
+    def get_suggestions(self, _word: str, locale):
         return ['hello']
 
 
@@ -102,51 +107,110 @@ class SpellCheckTest(unittest.TestCase):
         self.assertEqual(manager.available_calls, 0)
         self.assertEqual(manager.checked, [])
 
-    def test_source_guard_precedes_matching_and_keeps_translation_enabled(self) -> None:
-        manager = _FakeSpellCheckManager(correct=True)
+    def test_both_editors_follow_languages_and_clear_when_disabled(self):
+        manager = _FakeSpellCheckManager()
         parent = QWidget()
-        with patch.object(
-            SpellCheckManager, 'get_instance', return_value=manager
-        ), patch.object(pcfg, 'spellcheck_enabled', True), patch.object(
-            pcfg, 'spellcheck_on_source_enabled', False
+        with patch.object(SpellCheckManager, 'get_instance', return_value=manager), patch.object(
+            pcfg, 'spellcheck_enabled', True
         ):
             source = SourceTextEdit(0, parent)
-            translation = TransTextEdit(1, parent)
-            self._select_word(source, 'helo')
-            self._select_word(translation, 'helo')
-
-            manager.available_calls = 0
-            manager.checked.clear()
-            with patch.object(
-                widgets_module,
-                'iter_spellcheck_words',
-                side_effect=AssertionError('disabled source spellcheck scanned text'),
-            ):
-                source.on_selection_changed()
-
-            self.assertEqual(manager.available_calls, 0)
-            self.assertEqual(manager.checked, [])
-
-            with patch.object(pcfg, 'spellcheck_enabled', False), patch.object(
-                widgets_module,
-                'iter_spellcheck_words',
-                side_effect=AssertionError('disabled spellcheck scanned selection'),
-            ):
-                translation.on_selection_changed()
-
-            self.assertEqual(manager.available_calls, 0)
-            self.assertEqual(manager.checked, [])
-
-            translation.on_selection_changed()
-            self.assertEqual(manager.checked, ['helo'])
-
-            with patch.object(pcfg, 'spellcheck_on_source_enabled', True):
-                source.on_selection_changed()
-            self.assertEqual(manager.checked, ['helo', 'helo'])
-
-        source.deleteLater()
-        translation.deleteLater()
+            translation = TransTextEdit(0, parent)
+            for editor, locale in [(source, 'en_US'), (translation, 'hu_HU')]:
+                self.assertEqual(editor.spell_highlighter.language(), locale)
+                self._select_word(editor, 'Helo')
+                editor.spell_highlighter.clear_cache()
+                self.assertTrue(editor.document().firstBlock().layout().formats())
+                with patch.object(pcfg, 'spellcheck_enabled', False):
+                    editor.spell_highlighter.clear_cache()
+                    self.assertFalse(editor.document().firstBlock().layout().formats())
+                    with patch.object(widgets_module, 'iter_spellcheck_words',
+                                      side_effect=AssertionError('disabled')):
+                        editor.on_selection_changed()
+            source.set_spell_language('de_DE')
+            self.assertEqual(source.spell_highlighter.language(), 'de_DE')
+            self.assertEqual(translation.spell_highlighter.language(), 'hu_HU')
+            source.set_spell_language('')
+            self.assertEqual(source.spell_highlighter.language(), 'en_US')
         parent.deleteLater()
+
+    def test_language_mapping(self):
+        resolve = spellcheck_module.resolve_language
+        self.assertEqual(resolve('English', ['en_GB']), 'en_GB')
+        self.assertEqual(resolve('magyar nyelv', []), 'hu_HU')
+        self.assertEqual(resolve('Deutsch', []), 'de_DE')
+        self.assertEqual(resolve('Auto', ['en_US']), '')
+
+    def test_incomplete_download_preserves_legacy_file(self):
+        def download(url, path, **kwargs):
+            if url.endswith('.aff'):
+                raise RuntimeError('cancelled')
+            Path(path).write_bytes(b'1\nhouse\n')
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(
+            spellcheck_module, 'download_url_to_file', side_effect=download
+        ):
+            dest = Path(tmp) / 'en_US.dic'
+            dest.write_bytes(b'legacy')
+            thread = spellcheck_module.DictDownloadThread('https://example.com/en_US.dic', str(dest))
+            result = []
+            thread.finished.connect(lambda ok, error: result.append(ok))
+            thread.run()
+            self.assertEqual(result, [False])
+            self.assertFalse(spellcheck_module.has_pair(dest))
+            self.assertEqual(dest.read_bytes(), b'legacy')
+
+    def test_real_hunspell_suffix_and_missing_language(self):
+        try:
+            from hunspell import Hunspell
+        except ImportError:
+            self.skipTest('optional chunspell dependency not installed')
+        with tempfile.TemporaryDirectory() as tmp, patch.object(pcfg, 'spellcheck_enabled', False):
+            path = Path(tmp) / 'sample.dic'
+            path.write_text('1\nház/A\n', encoding='utf8')
+            path.with_suffix('.aff').write_text(
+                'SET UTF-8\nSFX A Y 1\nSFX A 0 ban .\n', encoding='utf8'
+            )
+            manager = SpellCheckManager()
+            manager.engines['hu_HU'] = spellcheck_module.open_dictionary(path)
+            self.assertTrue(manager.is_correct('házban', 'hu_HU'))
+            self.assertFalse(manager.is_correct('házbann', 'hu_HU'))
+            self.assertTrue(manager.is_correct('házbann', ''))
+
+    def test_manual_language_menu_and_block_round_trip(self):
+        from qtpy.QtWidgets import QMenu
+        from ballontranslator.ui.text_engine.editing.manager import SpellLanguageCommand
+        from ballontranslator.utils.textblock import TextBlock
+
+        with patch.object(pcfg, 'spellcheck_enabled', False):
+            manager = SpellCheckManager()
+        manager.engines = dict.fromkeys(['en_US', 'hu_HU', 'de_DE'])
+        with patch.object(SpellCheckManager, 'get_instance', return_value=manager), patch.object(
+            pcfg, 'spellcheck_enabled', True
+        ), patch.object(pcfg, 'spellcheck_repo_dicts', 'en_US.dic,hu_HU.dic'), patch.object(
+            pcfg.module, 'translate_source', 'English'
+        ), patch.object(pcfg.module, 'translate_target', 'magyar nyelv'):
+            source = SourceTextEdit(0, None)
+            target = TransTextEdit(0, None)
+            block = TextBlock()
+            commands = []
+            source.spell_language_requested.connect(
+                lambda lang: commands.append(SpellLanguageCommand(block, source, lang))
+            )
+            menu = QMenu()
+            source.add_spell_menu(menu)
+            menu.actions()[-1].menu().actions()[-1].trigger()
+            commands[0].redo()
+            restored = TextBlock(**block.to_dict(deep_copy=True))
+            self.assertEqual(restored.spell_source, 'de_DE')
+            self.assertEqual(restored.spell_translation, '')
+            self.assertEqual(target.spell_highlighter.language(), 'hu_HU')
+            pcfg.module.translate_source = 'magyar nyelv'
+            manager.refresh_languages()
+            self.assertEqual(source.spell_highlighter.language(), 'de_DE')
+            commands[0].undo()
+            self.assertEqual(source.spell_highlighter.language(), 'hu_HU')
+            source.deleteLater()
+            target.deleteLater()
 
     def test_pending_source_suggestion_rechecks_config(self) -> None:
         manager = _FakeSpellCheckManager()
@@ -157,9 +221,7 @@ class SpellCheckTest(unittest.TestCase):
         popup = _FakePopup()
         source.suggestion_popup = popup
         source.current_suggestion_word = 'helo'
-        with patch.object(pcfg, 'spellcheck_enabled', True), patch.object(
-            pcfg, 'spellcheck_on_source_enabled', False
-        ):
+        with patch.object(pcfg, 'spellcheck_enabled', False):
             source.show_suggestions_popup(QTextCursor(), 'helo', ['hello'])
 
         self.assertTrue(popup.hidden)

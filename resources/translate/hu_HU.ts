@@ -441,6 +441,146 @@
 <context>
     <name>ConfigPanel</name>
     <message>
+        <source>Arabic (ar)</source>
+        <translation>Arab (ar)</translation>
+    </message>
+    <message>
+        <source>Belarusian (be_BY)</source>
+        <translation>Belarusz (be_BY)</translation>
+    </message>
+    <message>
+        <source>Bulgarian (bg_BG)</source>
+        <translation>Bolgár (bg_BG)</translation>
+    </message>
+    <message>
+        <source>Bosnian (bs_BA)</source>
+        <translation>Bosnyák (bs_BA)</translation>
+    </message>
+    <message>
+        <source>Catalan (ca)</source>
+        <translation>Katalán (ca)</translation>
+    </message>
+    <message>
+        <source>Czech (cs_CZ)</source>
+        <translation>Cseh (cs_CZ)</translation>
+    </message>
+    <message>
+        <source>Danish (da_DK)</source>
+        <translation>Dán (da_DK)</translation>
+    </message>
+    <message>
+        <source>German (de_DE)</source>
+        <translation>Német (de_DE)</translation>
+    </message>
+    <message>
+        <source>Greek (el_GR)</source>
+        <translation>Görög (el_GR)</translation>
+    </message>
+    <message>
+        <source>English (en_US)</source>
+        <translation>Angol (amerikai) (en_US)</translation>
+    </message>
+    <message>
+        <source>English (en_GB)</source>
+        <translation>Angol (brit) (en_GB)</translation>
+    </message>
+    <message>
+        <source>Spanish (es_ES)</source>
+        <translation>Spanyol (es_ES)</translation>
+    </message>
+    <message>
+        <source>Estonian (et_EE)</source>
+        <translation>Észt (et_EE)</translation>
+    </message>
+    <message>
+        <source>Persian (fa_IR)</source>
+        <translation>Perzsa (fa_IR)</translation>
+    </message>
+    <message>
+        <source>French (fr_FR)</source>
+        <translation>Francia (fr_FR)</translation>
+    </message>
+    <message>
+        <source>Croatian (hr_HR)</source>
+        <translation>Horvát (hr_HR)</translation>
+    </message>
+    <message>
+        <source>Hungarian (hu_HU)</source>
+        <translation>Magyar (hu_HU)</translation>
+    </message>
+    <message>
+        <source>Indonesian (id)</source>
+        <translation>Indonéz (id)</translation>
+    </message>
+    <message>
+        <source>Icelandic (is)</source>
+        <translation>Izlandi (is)</translation>
+    </message>
+    <message>
+        <source>Italian (it_IT)</source>
+        <translation>Olasz (it_IT)</translation>
+    </message>
+    <message>
+        <source>Korean (ko_KR)</source>
+        <translation>Koreai (ko_KR)</translation>
+    </message>
+    <message>
+        <source>Lithuanian (lt_LT)</source>
+        <translation>Litván (lt_LT)</translation>
+    </message>
+    <message>
+        <source>Latvian (lv_LV)</source>
+        <translation>Lett (lv_LV)</translation>
+    </message>
+    <message>
+        <source>Dutch (nl_NL)</source>
+        <translation>Holland (nl_NL)</translation>
+    </message>
+    <message>
+        <source>Polish (pl_PL)</source>
+        <translation>Lengyel (pl_PL)</translation>
+    </message>
+    <message>
+        <source>Portuguese (pt_BR)</source>
+        <translation>Portugál (brazil) (pt_BR)</translation>
+    </message>
+    <message>
+        <source>Portuguese (pt_PT)</source>
+        <translation>Portugál (európai) (pt_PT)</translation>
+    </message>
+    <message>
+        <source>Romanian (ro_RO)</source>
+        <translation>Román (ro_RO)</translation>
+    </message>
+    <message>
+        <source>Russian (ru_RU)</source>
+        <translation>Orosz (ru_RU)</translation>
+    </message>
+    <message>
+        <source>Slovak (sk_SK)</source>
+        <translation>Szlovák (sk_SK)</translation>
+    </message>
+    <message>
+        <source>Slovenian (sl_SI)</source>
+        <translation>Szlovén (sl_SI)</translation>
+    </message>
+    <message>
+        <source>Swedish (sv_SE)</source>
+        <translation>Svéd (sv_SE)</translation>
+    </message>
+    <message>
+        <source>Turkish (tr_TR)</source>
+        <translation>Török (tr_TR)</translation>
+    </message>
+    <message>
+        <source>Ukrainian (uk_UA)</source>
+        <translation>Ukrán (uk_UA)</translation>
+    </message>
+    <message>
+        <source>Vietnamese (vi)</source>
+        <translation>Vietnámi (vi)</translation>
+    </message>
+    <message>
         <location filename="../../ballontranslator/ui/configpanel.py" line="691"/>
         <location filename="../../ballontranslator/ui/configpanel.py" line="1025"/>
         <source>Settings</source>
@@ -574,8 +714,8 @@
     </message>
     <message>
         <location filename="../../ballontranslator/ui/configpanel.py" line="837"/>
-        <source>Repository Dictionaries</source>
-        <translation>Szótárak tárhelye</translation>
+        <source>Hunspell dictionaries (.dic + .aff)</source>
+        <translation>Hunspell-szótárak (.dic + .aff)</translation>
     </message>
     <message>
         <location filename="../../ballontranslator/ui/configpanel.py" line="852"/>
@@ -7028,7 +7168,19 @@ Véglegesítés: Kattintson duplán, kattintson az első csúcsra vagy nyomja me
     </message>
 </context>
 <context>
-    <name>parent</name>
+    <name>SpellCheckManager</name>
+    <message>
+        <source>Spell check language</source>
+        <translation>Helyesírás-ellenőrzés nyelve</translation>
+    </message>
+    <message>
+        <source>Follow F5</source>
+        <translation>Alapértelmezett követése (F5)</translation>
+    </message>
+    <message>
+        <source>No active dictionary</source>
+        <translation>Nincs aktív szótár</translation>
+    </message>
     <message>
         <location filename="../../ballontranslator/ui/spellcheck.py" line="400"/>
         <source>Install Dependency</source>
@@ -7036,13 +7188,13 @@ Véglegesítés: Kattintson duplán, kattintson az első csúcsra vagy nyomja me
     </message>
     <message>
         <location filename="../../ballontranslator/ui/spellcheck.py" line="401"/>
-        <source>The required package &apos;pyspellchecker&apos; is not installed. Would you like to install it now?</source>
-        <translation>A szükséges &quot;pyspellchecker&quot; csomag nincs telepítve. Szeretnéd most telepíteni?</translation>
+        <source>The required package &apos;chunspell&apos; is not installed. Would you like to install it now?</source>
+        <translation>A szükséges &quot;chunspell&quot; csomag nincs telepítve. Szeretnéd most telepíteni?</translation>
     </message>
     <message>
         <location filename="../../ballontranslator/ui/spellcheck.py" line="409"/>
-        <source>Installing pyspellchecker...</source>
-        <translation>pyspellchecker telepítése...</translation>
+        <source>Installing chunspell...</source>
+        <translation>chunspell telepítése...</translation>
     </message>
     <message>
         <location filename="../../ballontranslator/ui/spellcheck.py" line="425"/>
@@ -7051,8 +7203,8 @@ Véglegesítés: Kattintson duplán, kattintson az első csúcsra vagy nyomja me
     </message>
     <message>
         <location filename="../../ballontranslator/ui/spellcheck.py" line="426"/>
-        <source>Package &apos;pyspellchecker&apos; installed successfully!</source>
-        <translation>A &quot;pyspellchecker&quot; csomag sikeresen telepítve!</translation>
+        <source>Package &apos;chunspell&apos; installed successfully!</source>
+        <translation>A &quot;chunspell&quot; csomag sikeresen telepítve!</translation>
     </message>
     <message>
         <location filename="../../ballontranslator/ui/spellcheck.py" line="430"/>
@@ -7066,11 +7218,14 @@ Véglegesítés: Kattintson duplán, kattintson az első csúcsra vagy nyomja me
     </message>
     <message>
         <location filename="../../ballontranslator/ui/spellcheck.py" line="434"/>
-        <source>Failed to install &apos;pyspellchecker&apos;:
+        <source>Failed to install &apos;chunspell&apos;:
 </source>
-        <translation>Nem sikerült a &quot;pyspellchecker&quot; telepítése:
+        <translation>Nem sikerült a &quot;chunspell&quot; telepítése:
 </translation>
     </message>
+</context>
+<context>
+    <name>parent</name>
     <message>
         <location filename="../../ballontranslator/ui/text_engine/effects/cards.py" line="547"/>
         <source>Images (*.png *.jpg *.jpeg *.webp *.bmp *.jxl)</source>

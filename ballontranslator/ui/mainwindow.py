@@ -36,6 +36,7 @@ from ballontranslator.utils.proj_imgtrans import ProjImgTrans
 from .canvas import Canvas
 from .font_match_action import FontMatchController
 from .configpanel import ConfigPanel
+from .spellcheck import SpellCheckManager
 from .module_manager import ModuleManager
 from .text_engine.editing.widgets import SourceTextEdit, TransTextEdit
 from .drawingpanel import DrawingPanel
@@ -515,6 +516,7 @@ class MainWindow(mainwindow_cls):
         metadata = self.module_manager.translator_metadata(translator)
         pcfg.module.translate_source = metadata['lang_source']
         pcfg.module.translate_target = metadata['lang_target']
+        SpellCheckManager.get_instance().refresh_languages()
         self.bottomBar.trans_selector.setTranslatorMetadata(
             metadata['name'],
             metadata['supported_src_list'],
@@ -2077,6 +2079,7 @@ class MainWindow(mainwindow_cls):
         if translator is not None and translator.name == pcfg.module.translator:
             translator.set_source(text)
         pcfg.module.translate_source = text
+        SpellCheckManager.get_instance().refresh_languages()
         combobox = self.bottomBar.trans_selector.src_selector
         if sender != combobox:
             combobox.blockSignals(True)
@@ -2091,6 +2094,7 @@ class MainWindow(mainwindow_cls):
         if translator is not None and translator.name == pcfg.module.translator:
             translator.set_target(text)
         pcfg.module.translate_target = text
+        SpellCheckManager.get_instance().refresh_languages()
         combobox = self.bottomBar.trans_selector.tgt_selector
         if sender != combobox:
             combobox.blockSignals(True)

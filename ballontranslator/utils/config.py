@@ -511,8 +511,6 @@ class ProgramConfig(Config):
     spellcheck_enabled: bool = False
     spellcheck_external_dict_path: str = ""
     spellcheck_repo_dicts: str = ""
-    spellcheck_distance: int = 1
-    spellcheck_on_source_enabled: bool = False
     show_textdetector_tool: bool = True
     show_ocr_tool: bool = True
     show_translator_tool: bool = True
@@ -599,6 +597,8 @@ class ProgramConfig(Config):
         with open(cfg_path, 'r', encoding='utf8') as f:
             config_dict = json.loads(f.read())
 
+        config_dict.pop('spellcheck_distance', None)
+        config_dict.pop('spellcheck_on_source_enabled', None)
         drawing = config_dict.get('drawpanel')
         if isinstance(drawing, dict):
             if 'qwen_brush_margin' in drawing:

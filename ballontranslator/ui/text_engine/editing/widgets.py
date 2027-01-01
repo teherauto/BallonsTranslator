@@ -12,6 +12,7 @@ from ..item import TextBlock
 from .context_menu import create_text_edit_context_menu
 from ballontranslator.utils.config import pcfg
 from ...spellcheck import (
+    DICTIONARIES,
     SpellCheckHighlighter,
     SpellCheckManager,
     iter_spellcheck_words,
@@ -213,6 +214,7 @@ class SourceTextEdit(QTextEdit):
     push_undo_stack = Signal(int)
     text_changed = Signal()
     focus_out = Signal(int)
+    spell_language_requested = Signal(str)
     suggestions_ready = Signal(object, str, list)
 
     def __init__(self, idx, parent, fold=False, *args, **kwargs):
@@ -273,13 +275,44 @@ class SourceTextEdit(QTextEdit):
         self.handle_content_change()
 
     def _spellcheck_is_enabled(self) -> bool:
-        return (
-            getattr(pcfg, 'spellcheck_enabled', True)
-            and (
-                not self.is_source_text_edit
-                or getattr(pcfg, 'spellcheck_on_source_enabled', False)
+        return pcfg.spellcheck_enabled
+
+    def set_spell_language(self, locale):
+        self._dismiss_suggestions()
+        self.spell_highlighter.override = locale
+        self.spell_highlighter.clear_cache()
+
+    def add_spell_menu(self, menu):
+        if not self._spellcheck_is_enabled():
+            return
+        def tr(text):
+            return QApplication.translate('SpellCheckManager', text)
+
+        hl = self.spell_highlighter
+        manager = hl.manager
+        default = manager.default_language(self.is_source_text_edit)
+        menu.addSeparator()
+        sub = menu.addMenu(tr('Spell check language'))
+        default_name = default or (pcfg.module.translate_source if self.is_source_text_edit
+                                   else pcfg.module.translate_target)
+        choices = [('', tr('Follow F5') + f': {default_name}')]
+        for locale in manager.engines:
+            label = DICTIONARIES[locale][0]
+            choices.append((locale, QApplication.translate('ConfigPanel', label)))
+        for locale, label in choices:
+            action = sub.addAction(label)
+            action.setCheckable(True)
+            action.setChecked(locale == hl.override)
+            action.triggered.connect(
+                lambda checked, lang=locale: self._request_spell_language(lang)
             )
-        )
+        if hl.language() not in manager.engines:
+            sub.addSeparator()
+            sub.addAction(tr('No active dictionary') + ': ' + (hl.language() or default_name)).setEnabled(False)
+
+    def _request_spell_language(self, locale):
+        if locale != self.spell_highlighter.override:
+            self.spell_language_requested.emit(locale)
 
     def _dismiss_suggestions(self) -> None:
         if self.suggestion_popup is not None:
@@ -306,7 +339,8 @@ class SourceTextEdit(QTextEdit):
                 return
 
             manager = SpellCheckManager.get_instance()
-            if not manager.is_available() or manager.is_correct(selected_text):
+            locale = self.spell_highlighter.language()
+            if not manager.is_available() or manager.is_correct(selected_text, locale):
                 self._dismiss_suggestions()
                 return
 
@@ -315,7 +349,7 @@ class SourceTextEdit(QTextEdit):
             # Fetch suggestions in background to keep the UI thread responsive.
             def fetch_bg(c, w):
                 try:
-                    sugs = manager.get_suggestions(w)
+                    sugs = manager.get_suggestions(w, locale)
                     self.suggestions_ready.emit(c, w, sugs)
                 except Exception:
                     pass
@@ -373,6 +407,7 @@ class SourceTextEdit(QTextEdit):
         menu = self.createStandardContextMenu()
         menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         acts = menu.actions()
+        self.add_spell_menu(menu)
 
         self._capture_paste_selection()
         self.in_acts = True
@@ -620,6 +655,7 @@ class TransTextEdit(SourceTextEdit):
             can_redo=self.document().isRedoAvailable(),
         )
 
+        self.add_spell_menu(menu)
         self.in_acts = True
         changed = False
         try:

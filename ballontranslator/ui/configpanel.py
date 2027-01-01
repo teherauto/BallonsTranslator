@@ -47,7 +47,7 @@ from .framelesswindow import (
     FramelessWindow,
     OutsideClickFramelessMixin,
 )
-from ballontranslator.ui.spellcheck import DICTIONARY_URLS, SpellCheckManager, DictionaryManagerDialog, DictDownloadThread
+from ballontranslator.ui.spellcheck import DICTIONARY_URLS, has_pair, SpellCheckManager, DictionaryManagerDialog, DictDownloadThread
 
 
 LAYOUT_SET_MINIMUM_SIZE = getattr(getattr(QLayout, 'SizeConstraint', QLayout), 'SetMinimumSize')
@@ -887,33 +887,6 @@ class ConfigPanel(OutsideClickFramelessMixin, FramelessWindow):
         self.spellcheck_checker, _ = spellcheckConfigPanel.addCheckBox(self.tr('Enable'))
         self.spellcheck_checker.stateChanged.connect(self.on_spellcheck_changed)
 
-        self.spellcheck_on_source_checker, _ = spellcheckConfigPanel.addCheckBox(self.tr('Apply for source text'))
-        self.spellcheck_on_source_checker.stateChanged.connect(self.on_spellcheck_on_source_changed)
-
-        # Edit Distance Spinbox
-        self.spellcheck_distance_spin = QSpinBox(self)
-        self.spellcheck_distance_spin.setObjectName('SpellCheckDistanceSpin')
-        self.spellcheck_distance_spin.setRange(1, 4)
-        self.spellcheck_distance_spin.setFixedWidth(CONFIG_COMBOBOX_SHORT)
-        self.spellcheck_distance_spin.setToolTip(self.tr("Higher value, slower analysis"))
-        self.spellcheck_distance_spin.valueChanged.connect(self.on_spellcheck_distance_changed)
-
-        dist_layout = QHBoxLayout()
-        dist_layout.setContentsMargins(0, 0, 0, 0)
-        dist_layout.setSpacing(12)
-        dist_label = ConfigTextLabel(self.tr("Edit Distance"), CONFIG_FONTSIZE_CONTENT, QFont.Weight.Normal)
-        dist_label.setToolTip(self.tr("Higher value, slower analysis"))
-        dist_layout.addWidget(dist_label)
-        dist_layout.addWidget(self.spellcheck_distance_spin)
-        dist_layout.insertStretch(-1)
-
-        dist_block = QVBoxLayout()
-        dist_block.setContentsMargins(0, 0, 0, 0)
-        dist_block.setSpacing(4)
-        dist_block.addLayout(dist_layout)
-
-        spellcheckConfigPanel.addBlockWidget(dist_block)
-
         # Dictionary Words Manager Button
         self.manage_words_btn = QPushButton(parent=self)
         self.manage_words_btn.setText(self.tr("Dictionary Words..."))
@@ -921,9 +894,9 @@ class ConfigPanel(OutsideClickFramelessMixin, FramelessWindow):
         self.manage_words_btn.setFixedHeight(PUSHBTN_FIXED_HEIGHT)
         spellcheckConfigPanel.addBlockWidget(self.manage_words_btn)
 
-        # Repository Dictionaries List
+        # Hunspell dictionaries (.dic + .aff) List
         repo_layout = QVBoxLayout()
-        repo_label = ConfigTextLabel(self.tr("Repository Dictionaries"), CONFIG_FONTSIZE_CONTENT, QFont.Weight.Bold)
+        repo_label = ConfigTextLabel(self.tr("Hunspell dictionaries (.dic + .aff)"), CONFIG_FONTSIZE_CONTENT, QFont.Weight.Bold)
         repo_layout.addWidget(repo_label)
 
         self.repo_dicts_list = QListWidget(self)
@@ -1522,7 +1495,7 @@ class ConfigPanel(OutsideClickFramelessMixin, FramelessWindow):
                 self.spellcheck_checker.setChecked(False)
                 self.spellcheck_checker.blockSignals(False)
 
-                if manager.install_pyspellchecker(self):
+                if manager.install_chunspell(self):
                     self.spellcheck_checker.blockSignals(True)
                     self.spellcheck_checker.setChecked(True)
                     self.spellcheck_checker.blockSignals(False)
@@ -1531,24 +1504,11 @@ class ConfigPanel(OutsideClickFramelessMixin, FramelessWindow):
                     return
 
         pcfg.spellcheck_enabled = enabled
-        self.spellcheck_on_source_checker.setEnabled(enabled)
         self.manage_words_btn.setEnabled(enabled)
         self.repo_dicts_list.setEnabled(enabled)
         self.external_dicts_list.setEnabled(enabled)
         self.add_ext_btn.setEnabled(enabled)
         self.remove_ext_btn.setEnabled(enabled)
-        self.spellcheck_distance_spin.setEnabled(enabled)
-        SpellCheckManager.get_instance().notify_config_changed()
-        self.save_config.emit()
-
-    def on_spellcheck_on_source_changed(self):
-        enabled = self.spellcheck_on_source_checker.isChecked()
-        pcfg.spellcheck_on_source_enabled = enabled
-        SpellCheckManager.get_instance().notify_config_changed()
-        self.save_config.emit()
-
-    def on_spellcheck_distance_changed(self):
-        pcfg.spellcheck_distance = self.spellcheck_distance_spin.value()
         SpellCheckManager.get_instance().notify_config_changed()
         self.save_config.emit()
 
@@ -1566,7 +1526,7 @@ class ConfigPanel(OutsideClickFramelessMixin, FramelessWindow):
         LOGGER.info(f"on_repo_dict_item_changed: item={item.text()}, checkState={item.checkState()}")
 
         if item.checkState() == Qt.CheckState.Checked:
-            if not os.path.exists(save_path):
+            if not has_pair(save_path):
                 # Uncheck immediately so it doesn't look enabled while downloading
                 self.repo_dicts_list.blockSignals(True)
                 item.setCheckState(Qt.CheckState.Unchecked)
@@ -1605,7 +1565,7 @@ class ConfigPanel(OutsideClickFramelessMixin, FramelessWindow):
         def on_progress(downloaded, total):
             if total > 0:
                 percent = int(downloaded * 100 / total)
-                progress.setValue(percent)
+                progress.setValue(min(99, percent))
 
         def on_finished(success, err):
             progress.close()
@@ -1867,7 +1827,7 @@ class ConfigPanel(OutsideClickFramelessMixin, FramelessWindow):
             dict_path = os.path.join(PROGRAM_PATH, 'data', 'dictionaries', filename)
 
             display_text = self.tr(lang_name)
-            exists = os.path.exists(dict_path)
+            exists = has_pair(dict_path)
             if exists:
                 display_text += self.tr(" - Installed")
 
@@ -1903,10 +1863,6 @@ class ConfigPanel(OutsideClickFramelessMixin, FramelessWindow):
             pcfg.spellcheck_enabled = False
         self.spellcheck_checker.setChecked(pcfg.spellcheck_enabled)
         self.spellcheck_checker.blockSignals(False)
-        self.spellcheck_on_source_checker.setChecked(getattr(pcfg, 'spellcheck_on_source_enabled', False))
-        self.spellcheck_on_source_checker.setEnabled(pcfg.spellcheck_enabled)
-        self.spellcheck_distance_spin.setValue(getattr(pcfg, 'spellcheck_distance', 1))
-        self.spellcheck_distance_spin.setEnabled(pcfg.spellcheck_enabled)
         self.manage_words_btn.setEnabled(pcfg.spellcheck_enabled)
         self.repo_dicts_list.setEnabled(pcfg.spellcheck_enabled)
         self.external_dicts_list.setEnabled(pcfg.spellcheck_enabled)

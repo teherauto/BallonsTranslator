@@ -129,6 +129,8 @@ class TextBlock:
     bubble_layout: bool = False
     bubble_group: Optional[str] = None
     speech_text_id: str = ''
+    spell_source: str = ''
+    spell_translation: str = ''
 
     region_mask: np.ndarray = None
     region_inpaint_dict: Dict = None

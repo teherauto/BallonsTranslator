@@ -11,7 +11,7 @@ PACKAGE_IMPORT_NAMES = {
     'openai': ['openai'],
     'onnxruntime': ['onnxruntime'],
     'onnxruntime-gpu': ['onnxruntime'],
-    'pyspellchecker': ['spellchecker'],
+    'chunspell': ['hunspell'],
     'pyobjc-framework-vision': ['Vision', 'objc'],
     'pyyaml': ['yaml'],
     'safetensors': ['safetensors'],

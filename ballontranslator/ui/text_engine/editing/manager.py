@@ -84,6 +84,26 @@ class SceneTextReplacementReason(Enum):
     PROJECT_RELOAD = 'project-reload'
 
 
+class SpellLanguageCommand(QUndoCommand):
+    def __init__(self, block, editor, locale):
+        super().__init__()
+        self.block = block
+        self.editor = editor
+        self.field = 'spell_source' if editor.is_source_text_edit else 'spell_translation'
+        self.before = getattr(block, self.field)
+        self.after = locale
+
+    def apply(self, locale):
+        setattr(self.block, self.field, locale)
+        self.editor.set_spell_language(locale)
+
+    def redo(self):
+        self.apply(self.after)
+
+    def undo(self):
+        self.apply(self.before)
+
+
 class CreateItemCommand(QUndoCommand):
     def __init__(self, blk_item: TextBlkItem, ctrl, parent=None):
         super().__init__(parent)
@@ -599,6 +619,14 @@ class SceneTextManager(QObject):
         self.addTextBlkItem(blk_item)
 
         pair_widget = TransPairWidget(len(self.pairwidget_list), pcfg.fold_textarea)
+        for editor, locale in ((pair_widget.e_source, blk_item.blk.spell_source),
+                               (pair_widget.e_trans, blk_item.blk.spell_translation)):
+            editor.set_spell_language(locale)
+            editor.spell_language_requested.connect(
+                lambda lang, e=editor: self.canvas.push_text_command(
+                    SpellLanguageCommand(blk_item.blk, e, lang)
+                )
+            )
         self.pairwidget_list.append(pair_widget)
         self.textEditList.addPairWidget(pair_widget)
         pair_widget.e_source.setPlainText(blk_item.blk.get_text())
