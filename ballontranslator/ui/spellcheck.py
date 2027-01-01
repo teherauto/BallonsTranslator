@@ -4,8 +4,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import weakref
 import threading
+import unicodedata
 from itertools import chain
-from typing import Iterator, List, Set, Tuple
+from typing import Callable, Iterator, List, Optional, Set, Tuple
 
 from qtpy.QtCore import Qt, QThread, Signal, QSize, QObject
 from qtpy.QtGui import QSyntaxHighlighter, QTextCharFormat, QColor
@@ -18,6 +19,7 @@ from ballontranslator.utils import shared
 from ballontranslator.utils.config import pcfg
 from ballontranslator.utils.download_util import download_url_to_file
 from ballontranslator.utils.logger import logger as LOGGER
+from .cjk_dictionary import LEXICONS, PATTERNS, build_pair, segment
 
 # Match dictionary-checkable runs directly; CJK ranges act as separators so a
 # mixed token such as ``helo世界`` still checks its Latin portion.
@@ -39,17 +41,31 @@ _SPELLCHECK_WORD_PATTERN = re.compile(
 )
 
 
-def iter_spellcheck_words(text: str) -> Iterator[Tuple[int, int, str]]:
+def iter_spellcheck_words(
+    text: str, locale: str = '', known: Optional[Callable[[str], bool]] = None,
+) -> Iterator[Tuple[int, int, str]]:
     """Yield checkable word spans as Qt UTF-16 start, length, and text.
 
-    CJK characters split mixed-script tokens instead of making the whole token
-    correct, so adjacent alphabetic words still reach the dictionary.
+    Use the selected East Asian script or, for other dictionaries, check
+    alphabetic runs separated by CJK characters.
 
     >>> list(iter_spellcheck_words('漢字 helo世界 wrld'))
     [(3, 4, 'helo'), (10, 4, 'wrld')]
     >>> list(iter_spellcheck_words('𠀀helo'))
     [(2, 4, 'helo')]
     """
+    if locale in PATTERNS:
+        previous = offset = 0
+        for match in PATTERNS[locale].finditer(text):
+            offset += len(text[previous:match.start()].encode('utf-16-le')) // 2
+            run = match.group()
+            words = segment(run, known) if known and locale in LEXICONS else (run,)
+            for word in words:
+                length = len(word.encode('utf-16-le')) // 2
+                yield offset, length, word
+                offset += length
+            previous = match.end()
+        return
     matches = _SPELLCHECK_WORD_PATTERN.finditer(text)
     first_match = next(matches, None)
     if first_match is None:
@@ -76,8 +92,11 @@ def iter_spellcheck_words(text: str) -> Iterator[Tuple[int, int, str]]:
         previous_end = match.end()
 
 
-# Predefined dictionary repository URLs mapping language names to LibreOffice raw URLs.
+# LibreOffice pairs and source lexicons converted by the download worker.
 DICTIONARY_URLS = {
+    "Chinese Simplified (zh_CN)": LEXICONS['zh_CN'],
+    "Chinese Traditional (zh_TW)": LEXICONS['zh_TW'],
+    "Japanese (ja_JP)": LEXICONS['ja_JP'],
     "Arabic (ar)": "https://raw.githubusercontent.com/LibreOffice/dictionaries/master/ar/ar.dic",
     "Belarusian (be_BY)": "https://raw.githubusercontent.com/LibreOffice/dictionaries/master/be_BY/be-official.dic",
     "Bulgarian (bg_BG)": "https://raw.githubusercontent.com/LibreOffice/dictionaries/master/bg_BG/bg_BG.dic",
@@ -116,11 +135,13 @@ DICTIONARY_URLS = {
 }
 
 
-DICTIONARIES = {
-    label.split('(')[1][:-1]: (label, url.split('/')[-1])
-    for label, url in DICTIONARY_URLS.items()
-}
+DICTIONARIES = {}
+for label, url in DICTIONARY_URLS.items():
+    code = label.split('(')[1][:-1]
+    DICTIONARIES[code] = (label, code + '.dic' if code in LEXICONS else url.split('/')[-1])
 _TRANSLATOR_NAMES = {
+    '日本語': 'ja_JP', '简体中文': 'zh_CN', '繁體中文': 'zh_TW',
+    'zh_hans': 'zh_CN', 'zh_hant': 'zh_TW', '中文': 'zh', 'chinese': 'zh',
     '한국어': 'ko', 'tiếng việt': 'vi', 'čeština': 'cs', 'nederlands': 'nl',
     'français': 'fr', 'deutsch': 'de', 'magyar nyelv': 'hu', 'magyar': 'hu',
     'italiano': 'it', 'polski': 'pl', 'português': 'pt_PT',
@@ -303,6 +324,8 @@ class SpellCheckManager(QObject):
         return locale if locale in available else ''
 
     def is_correct(self, word, locale):
+        if locale == 'ko_KR':
+            word = unicodedata.normalize('NFC', word)
         engine = self.engines.get(locale)
         if not engine or word.lower() in self.custom_words or word.lower() in self.external_words:
             return True
@@ -437,6 +460,11 @@ class SpellCheckHighlighter(QSyntaxHighlighter):
     def language(self):
         return self.override or self.manager.default_language(self.source)
 
+    def words(self, text: str, locale: str) -> Iterator[Tuple[int, int, str]]:
+        if locale in LEXICONS and locale not in self.manager.engines:
+            return iter(())
+        return iter_spellcheck_words(text, locale, lambda w: self.manager.is_correct(w, locale))
+
     def highlightBlock(self, text):
         # Keep the disabled path ahead of package and per-character checks.
         if not getattr(pcfg, 'spellcheck_enabled', True):
@@ -446,7 +474,7 @@ class SpellCheckHighlighter(QSyntaxHighlighter):
             return
 
         locale = self.language()
-        for start, length, word in iter_spellcheck_words(text):
+        for start, length, word in self.words(text, locale):
             if word not in self._cache:
                 self._cache[word] = self.manager.is_correct(word, locale)
             if not self._cache[word]:
@@ -475,12 +503,17 @@ class DictDownloadThread(QThread):
             path.parent.mkdir(parents=True, exist_ok=True)
             with TemporaryDirectory(dir=path.parent) as tmp:
                 staged = Path(tmp) / path.name
-                for suffix in ('.dic', '.aff'):
+                def download(url: str, destination: Path) -> None:
                     download_url_to_file(
-                        self.url[:-4] + suffix, str(staged.with_suffix(suffix)), progress=False,
+                        url, str(destination), progress=False,
                         progress_callback=self._progress_callback,
                         cancel_event=self.cancel_event,
                     )
+                if path.stem in LEXICONS:
+                    build_pair(staged, download)
+                else:
+                    for suffix in ('.dic', '.aff'):
+                        download(self.url[:-4] + suffix, staged.with_suffix(suffix))
                 open_dictionary(staged)
                 if self.cancel_event.is_set():
                     raise RuntimeError('Download cancelled')

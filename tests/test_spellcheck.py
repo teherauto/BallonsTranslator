@@ -16,7 +16,6 @@ from ballontranslator.ui.spellcheck import (
     SpellCheckManager,
     iter_spellcheck_words,
 )
-from ballontranslator.ui.text_engine.editing import widgets as widgets_module
 from ballontranslator.ui.text_engine.editing.widgets import (
     SourceTextEdit,
     TransTextEdit,
@@ -123,7 +122,7 @@ class SpellCheckTest(unittest.TestCase):
                 with patch.object(pcfg, 'spellcheck_enabled', False):
                     editor.spell_highlighter.clear_cache()
                     self.assertFalse(editor.document().firstBlock().layout().formats())
-                    with patch.object(widgets_module, 'iter_spellcheck_words',
+                    with patch.object(spellcheck_module, 'iter_spellcheck_words',
                                       side_effect=AssertionError('disabled')):
                         editor.on_selection_changed()
             source.set_spell_language('de_DE')
@@ -135,10 +134,48 @@ class SpellCheckTest(unittest.TestCase):
 
     def test_language_mapping(self):
         resolve = spellcheck_module.resolve_language
+        for name, code in [('日本語', 'ja_JP'), ('简体中文', 'zh_CN'),
+                           ('繁體中文', 'zh_TW'), ('한국어', 'ko_KR')]:
+            self.assertEqual(resolve(name, []), code)
+            self.assertEqual(spellcheck_module.DICTIONARIES[code][1], code + '.dic')
         self.assertEqual(resolve('English', ['en_GB']), 'en_GB')
         self.assertEqual(resolve('magyar nyelv', []), 'hu_HU')
         self.assertEqual(resolve('Deutsch', []), 'de_DE')
         self.assertEqual(resolve('Auto', ['en_US']), '')
+
+    def test_east_asian_word_boundaries(self):
+        known = {'日本語', '日本', '語学', '你好', '世界'}.__contains__
+        self.assertEqual(list(iter_spellcheck_words('日本語学', 'ja_JP', known)),
+                         [(0, 2, '日本'), (2, 2, '語学')])
+        for code in ('zh_CN', 'zh_TW'):
+            self.assertEqual(list(iter_spellcheck_words('你好𠀀，世界', code, known)),
+                             [(0, 2, '你好'), (2, 2, '𠀀'), (5, 2, '世界')])
+        self.assertEqual(list(iter_spellcheck_words('A 한 글!', 'ko_KR')),
+                         [(2, 1, '한'), (4, 1, '글')])
+
+    def test_cjk_editor_ranges(self):
+        with patch.object(pcfg, 'spellcheck_enabled', False):
+            manager = SpellCheckManager()
+        class Dictionary:
+            def spell(self, word):
+                return word in {'こんにちは', '世界', '你好', '안녕하세요'}
+
+        with patch.object(SpellCheckManager, 'get_instance', return_value=manager), patch.object(
+            pcfg, 'spellcheck_enabled', True
+        ):
+            for editor_type in (SourceTextEdit, TransTextEdit):
+                editor = editor_type(0, None)
+                for locale, text, span in [('ja_JP', 'こんにちは𠀀世界', (5, 2)),
+                                           ('zh_CN', '你好𠀀世界', (2, 2)),
+                                           ('zh_TW', '你好𠀀世界', (2, 2)),
+                                           ('ko_KR', '안녕하세요 안녕하세욬', (6, 5))]:
+                    manager.engines[locale] = Dictionary()
+                    editor.set_spell_language(locale)
+                    editor.setPlainText(text)
+                    editor.spell_highlighter.rehighlight()
+                    ranges = editor.document().firstBlock().layout().formats()
+                    self.assertEqual([(r.start, r.length) for r in ranges], [span])
+                editor.deleteLater()
 
     def test_incomplete_download_preserves_legacy_file(self):
         def download(url, path, **kwargs):

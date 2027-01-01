@@ -47,7 +47,7 @@ from .framelesswindow import (
     FramelessWindow,
     OutsideClickFramelessMixin,
 )
-from ballontranslator.ui.spellcheck import DICTIONARY_URLS, has_pair, SpellCheckManager, DictionaryManagerDialog, DictDownloadThread
+from ballontranslator.ui.spellcheck import DICTIONARIES, DICTIONARY_URLS, has_pair, SpellCheckManager, DictionaryManagerDialog, DictDownloadThread
 
 
 LAYOUT_SET_MINIMUM_SIZE = getattr(getattr(QLayout, 'SizeConstraint', QLayout), 'SetMinimumSize')
@@ -709,7 +709,6 @@ class ConfigPanel(OutsideClickFramelessMixin, FramelessWindow):
     show_MT_keyword_window = Signal()
     show_OCR_keyword_window = Signal()
 
-    dictionary_urls = DICTIONARY_URLS
 
 
     def __init__(self, parent: QWidget = None) -> None:
@@ -1822,8 +1821,8 @@ class ConfigPanel(OutsideClickFramelessMixin, FramelessWindow):
         self.repo_dicts_list.blockSignals(True)
         self.repo_dicts_list.clear()
         
-        for lang_name, url in self.dictionary_urls.items():
-            filename = url.split('/')[-1]
+        for lang_name, filename in DICTIONARIES.values():
+            url = DICTIONARY_URLS[lang_name]
             dict_path = os.path.join(PROGRAM_PATH, 'data', 'dictionaries', filename)
 
             display_text = self.tr(lang_name)

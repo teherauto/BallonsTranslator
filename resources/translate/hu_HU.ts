@@ -521,6 +521,18 @@
         <translation>Olasz (it_IT)</translation>
     </message>
     <message>
+        <source>Japanese (ja_JP)</source>
+        <translation>Japán (ja_JP)</translation>
+    </message>
+    <message>
+        <source>Chinese Simplified (zh_CN)</source>
+        <translation>Kínai, egyszerűsített (zh_CN)</translation>
+    </message>
+    <message>
+        <source>Chinese Traditional (zh_TW)</source>
+        <translation>Kínai, hagyományos (zh_TW)</translation>
+    </message>
+    <message>
         <source>Korean (ko_KR)</source>
         <translation>Koreai (ko_KR)</translation>
     </message>

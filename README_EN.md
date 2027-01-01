@@ -1,3 +1,5 @@
+> [Hunspell spell checking](EXPERIMENTAL.md#check-source-and-translation): check both editors with F5 language defaults or per-block overrides, including Japanese, both Chinese scripts and Korean.
+
 > **Experimental fork / Kísérleti változat:** [English change guide](EXPERIMENTAL.md#english) · [Magyar változásjegyzék](EXPERIMENTAL.md#magyar) · [21 integrated PRs / 21 átvett PR](EXPERIMENTAL.md#pr)
 
 <p align="center">

@@ -6,6 +6,14 @@
 
 **Baseline:** [upstream v1.5.28](https://github.com/dmMaze/BallonsTranslator/commit/116e188f8bf262fabba8f2b3fc86e490c31f29f7). The fork's [dev snapshot](https://github.com/teherauto/BallonsTranslator/compare/116e188f8bf262fabba8f2b3fc86e490c31f29f7...e71e0af882cf1db84e9f9fcfd13e9fb74f8f4b19) already included optional per-character Stroke outlines, including distorted glyph layouts, and uppercase, lowercase and sentence case buttons. The [experimental changes](https://github.com/teherauto/BallonsTranslator/compare/e71e0af882cf1db84e9f9fcfd13e9fb74f8f4b19...experimental) add the features below and the [21 community contributions](#pr).
 
+### Check source and translation
+
+1. Open **Settings → General → Spell Checker**, enable checking and accept the optional `chunspell` installation if prompted. Tick each language to download its dictionary. Checking works offline after installation.
+2. Under **F5 → Translation**, choose the source and target languages. Each editor follows its own language. Without a matching enabled dictionary, the field is left unchecked.
+3. For multilingual dialogue, right-click the field and choose **Spell check language**. The override is saved with that block and field only. **Follow F5** restores automatic selection.
+
+Korean uses the [LibreOffice Hunspell dictionary](https://github.com/LibreOffice/dictionaries/tree/master/ko_KR). For Japanese, simplified Chinese and traditional Chinese, the app builds local Hunspell files from [MeCab IPADIC](https://github.com/taku910/mecab/tree/master/mecab-ipadic), [Jieba](https://github.com/fxsjy/jieba) and [Jieba-TW](https://github.com/APCLab/jieba-tw), respectively. It splits unspaced text into dictionary entries. A wrong character that still forms a valid word can go unnoticed, and names or sound effects may be flagged. This is not a grammar checker.
+
 ### Read manga left to right
 
 Press **F5** and choose **Mirror pages (read left to right)**. A fresh run applies to the selected range, Continue to unfinished pages, and Render to the entire project. The default keeps each page's current setting. Select **Use original orientation** to reset the processed pages.
@@ -51,6 +59,14 @@ At zero glyph slant, horizontal text now accounts for ink extending beyond the u
 ## Magyar
 
 **Kiindulópont:** az [eredeti v1.5.28 kiadás](https://github.com/dmMaze/BallonsTranslator/commit/116e188f8bf262fabba8f2b3fc86e490c31f29f7). A fork [dev ágán](https://github.com/teherauto/BallonsTranslator/compare/116e188f8bf262fabba8f2b3fc86e490c31f29f7...e71e0af882cf1db84e9f9fcfd13e9fb74f8f4b19) már elérhető volt a karakterenkénti körvonal torzított betűknél is, valamint a nagybetűs, kisbetűs és mondatkezdő nagybetűs átalakítás. Az [experimental ág](https://github.com/teherauto/BallonsTranslator/compare/e71e0af882cf1db84e9f9fcfd13e9fb74f8f4b19...experimental) ezen felül az alábbi fejlesztéseket és [21 közösségi PR](#pr) módosításait tartalmazza.
+
+### Az eredeti és a fordítás helyesírás-ellenőrzése
+
+1. A **Beállítások → Általános → Helyesírás ellenőrzés** részen kapcsold be az ellenőrzést. Ha a program felajánlja, telepítsd a `chunspell` csomagot. Pipáld ki a kívánt nyelveket a szótárak letöltéséhez. Utána az ellenőrzés internet nélkül is működik.
+2. Az **F5 → Fordítás** résznél állítsd be a forrás- és célnyelvet. Az Eredeti és a Fordítás mező külön követi a két beállítást. Ha nincs hozzá bekapcsolt szótár, a program kihagyja az adott mezőt.
+3. Többnyelvű párbeszédnél kattints jobb gombbal a mezőbe, és válaszd a **Helyesírás-ellenőrzés nyelve** menüt. A projekt csak az adott blokk adott mezőjéhez menti a választást. Az **Alapértelmezett követése (F5)** visszaállítja az automatikus nyelvválasztást.
+
+A koreai ellenőrzés a [LibreOffice Hunspell-szótárát](https://github.com/LibreOffice/dictionaries/tree/master/ko_KR) használja. A japánhoz a [MeCab IPADIC](https://github.com/taku910/mecab/tree/master/mecab-ipadic), az egyszerűsített kínaihoz a [Jieba](https://github.com/fxsjy/jieba), a hagyományos kínaihoz a [Jieba-TW](https://github.com/APCLab/jieba-tw) szóanyagából készül helyben Hunspell-szótár. A program a szóköz nélküli szöveget szótári elemekre bontja. Ha egy téves karakterrel is értelmes szó jön ki, a hiba rejtve maradhat, míg neveket vagy hangutánzó szavakat tévesen aláhúzhat. Az ellenőrzés a nyelvtant nem vizsgálja.
 
 ### Manga olvasása balról jobbra
 

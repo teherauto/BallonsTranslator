@@ -15,7 +15,6 @@ from ...spellcheck import (
     DICTIONARIES,
     SpellCheckHighlighter,
     SpellCheckManager,
-    iter_spellcheck_words,
 )
 
 
@@ -333,13 +332,13 @@ class SourceTextEdit(QTextEdit):
                 return
 
             selected_text = cursor.selectedText()
-            word = next(iter_spellcheck_words(selected_text), None)
+            locale = self.spell_highlighter.language()
+            word = next(self.spell_highlighter.words(selected_text, locale), None)
             if word is None or word[2] != selected_text:
                 self._dismiss_suggestions()
                 return
 
             manager = SpellCheckManager.get_instance()
-            locale = self.spell_highlighter.language()
             if not manager.is_available() or manager.is_correct(selected_text, locale):
                 self._dismiss_suggestions()
                 return

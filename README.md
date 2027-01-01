@@ -8,6 +8,7 @@
 
 | English: what changed? | Magyar: mi változott? |
 | --- | --- |
+| **Spell checking:** check source and translation separately with Hunspell. Follow F5 or right-click a field to switch languages. Includes Japanese, simplified and traditional Chinese, and Korean. | **Helyesírás-ellenőrzés:** a Hunspell külön ellenőrzi az eredetit és a fordítást. Az F5 nyelveit mezőnként, jobb kattintással felülírhatod. Japán, egyszerűsített és hagyományos kínai, valamint koreai szótár is választható. |
 | **Left-to-right manga:** mirror the artwork and move text boxes to the opposite side without flipping letters. Choose it when running the translation or use the bottom switch per page. | **Manga balról jobbra:** a rajz tükröződik, a szövegdobozok átkerülnek a túloldalra, a betűk olvashatók maradnak. Fordításkor vagy oldalanként az alsó kapcsolóval állítható. |
 | **Speech bubbles:** ellipse, rectangle, thought and shout shapes, multiple tails, lightning tips, movable corners, connected bubbles, saved styles and text fitting. | **Szövegbuborékok:** ellipszis, téglalap, gondolat- és kiabálásbuborék, több farok, villámforma, mozgatható sarkok, összeköthető buborékok, menthető stílusok és szövegigazítás. |
 | **GIMP export:** one page or the whole project, with editable text, bubble paths, masks and improved font matching. | **GIMP-export:** egy oldal vagy a teljes projekt, szerkeszthető szöveggel, buborékútvonalakkal, maszkokkal és pontosabb betűtípus-felismeréssel. |
